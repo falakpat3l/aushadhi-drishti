@@ -6,7 +6,7 @@ Information only, not for treatment decisions. No personal data: areas are total
 
 ## The map
 
-- [Live map](https://falakpatel.com/aushadhi-drishti/): all of India, plus Bangladesh, Sri Lanka, Nepal, the Gulf states, Malaysia, Singapore, Japan, Australia, New Zealand, Europe, the UK, the US and Canada (open one with ?country=bd, ?country=ae and so on)
+- [Live map](https://falakpatel.com/aushadhi-drishti/): all of India, plus Bangladesh, Sri Lanka, Nepal, the Gulf states, Malaysia, Singapore, China, Japan, Australia, New Zealand, Europe, the UK, the US and Canada (open one with ?country=bd, ?country=ae and so on)
 - [Code and data sources](https://github.com/falakpat3l/aushadhi-drishti/tree/main/drishti)
 - [How the gap score works](https://github.com/falakpat3l/aushadhi-drishti/blob/main/drishti/docs/gap-score.md)
 

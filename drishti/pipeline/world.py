@@ -399,7 +399,15 @@ def official_population(code):
     lines = path.read_text(encoding="utf-8").splitlines()
     source = lines[0].lstrip("# ").strip() if lines and lines[0].startswith("#") else ""
     rows = csv.DictReader(l for l in lines if l and not l.startswith("#"))
-    return {r["id"].upper(): {"name": r["name"], "people": int(r["people"]), "people_year": r.get("year") or None} for r in rows}, source
+    out = {}
+    for r in rows:
+        d = {"name": r["name"], "people": int(r["people"]), "people_year": r.get("year") or None}
+        if r.get("aged_65_plus"):
+            d["aged_65_plus"] = int(r["aged_65_plus"])
+        if r.get("pharmacies"):
+            d["pharmacies_official"] = int(r["pharmacies"])  # an official count by region (China), used when there are no dots
+        out[r["id"].upper()] = d
+    return out, source
 
 
 # England is split into its 9 regions, Scotland, Wales and Northern Ireland are
@@ -499,13 +507,18 @@ def build_standard(cfg, args):
         note(f"{code}_population", have == len(regions), f"{have} of {len(regions)} regions" + (f" ({years[0]}" + (f" to {years[-1]}" if years[-1] != years[0] else "") + ")" if years else "") + f". {source}")
     else:
         note(f"{code}_population", False, "no official table by region yet")
+    cfg["_credit"] = source
+    if not cfg["osm"]:
+        # no usable OpenStreetMap coverage (China): official pharmacy counts by region, no dots
+        have_counts = sum(1 for r in regions if r.get("pharmacies_official"))
+        note(f"{code}_pharmacies", have_counts == len(regions), f"official pharmacy counts for {have_counts} of {len(regions)} regions")
+        return regions, [], "Licensed pharmacies by region (official count, no map dots)"
     points, ok, failed = osm_from_geofabrik(cfg["osm"], args)
     points = [pt for pt in points if inside.contains(Point(pt[0], pt[1]))]
     if ok:
         note(f"{code}_osm", True, f"{len(points)} pharmacies (Geofabrik: {', '.join(ok)})" + (f"; missing {', '.join(failed)}" if failed else ""))
     else:
         note(f"{code}_osm", False, "no OpenStreetMap data in this build")
-    cfg["_credit"] = source
     return regions, points, "Pharmacies in OpenStreetMap (via Geofabrik)"
 
 
@@ -526,6 +539,10 @@ def add_measures(regions, points):
         r["people_per_pharmacy"] = round(n / ph) if n and ph else None
         if not points and r.get("people_per_pharmacist"):
             r["people_per_pharmacy"] = r["people_per_pharmacist"]  # Europe: pharmacists, by country
+        if not points and r.get("pharmacies_official"):
+            ph = r["pharmacies"] = r.pop("pharmacies_official")  # China: official count by region
+            r["per_10k"] = round(ph / n * 1e4, 2) if n else None
+            r["people_per_pharmacy"] = round(n / ph) if n and ph else None
     # A region with people but no pharmacy on record counts as the worst on that signal.
     def ppp(r):
         if r["people_per_pharmacy"] is not None:
@@ -588,8 +605,9 @@ def write(code, cfg, regions, points, point_label, base, groups=None, weights=No
     meta = {
         "name": cfg["name"], "code": code, "unit": cfg["unit"], "built": time.strftime("%Y-%m-%d"),
         "bbox": [round(min(xs), 3), round(min(ys), 3), round(max(xs), 3), round(max(ys), 3)],
-        "people": sum(r.get("people", 0) for r in regions), "pharmacies": len(points),
-        "per_pharmacist": not points,  # Europe: the figure is people per pharmacist, by country
+        "people": sum(r.get("people", 0) for r in regions), "pharmacies": len(points) or sum(r.get("pharmacies", 0) for r in regions),
+        "per_pharmacist": not points and any(r.get("people_per_pharmacist") for r in regions),  # Europe: people per pharmacist, by country
+        "counts_only": not points and not any(r.get("people_per_pharmacist") for r in regions),  # China: official counts, no dots
         "groups": bool(groups),        # Europe: countries act like India's states
         "weights": weights or WEIGHTS, "credit": cfg.get("_credit") or None, "ages": any(r.get("share_65") is not None for r in regions), "sources": {k: v for k, v in status.items() if k.startswith(code)},
     }
@@ -630,7 +648,8 @@ def main():
                     note("eu_countries", False, f"{type(exc).__name__}: country shapes made from regions")
                 groups = eu_groups(regions, shapes)
                 note("eu_countries", True, f"{len(groups)} countries")
-            if cfg.get("kind") == "standard" and (not points or sum(1 for r in regions if r.get("people")) < 0.5 * len(regions)):
+            counted = sum(1 for r in regions if r.get("pharmacies"))
+            if cfg.get("kind") == "standard" and ((not points and not counted) or sum(1 for r in regions if r.get("people")) < 0.5 * len(regions)):
                 why = "no pharmacies yet (the weekly OpenStreetMap job has not run)" if not points else "population could not be read for most regions"
                 note(f"{code}_build", False, f"{why}: listed as coming soon")
                 continue

@@ -98,3 +98,7 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 ## Version 1.2.1
 - Added `drishti/pipeline/seeds/world/` population tables for 13 countries (`bd`, `lk`, `np`, `sa`, `qa`, `kw`, `om`, `bh`, `my`, `jp`, `gb`, `us`, `ca` `.csv`) and current regions for 4 (`bd`, `np`, `qa`, `bh` `_regions.geojson`, from geoBoundaries)
 - Changed `drishti/pipeline/world.py` (official population tables instead of Wikidata; UK by region; no-ages scoring), `pipeline/fetch.py` (IPv4 first), `src/world.js` (credits the office), `src/catalog.json` (units), `tests/test_world.py`, `.github/workflows/drishti-osm.yml` (reachability check), `package.json`, README, DATA_SOURCES, CHANGELOG
+
+## Version 1.2.2
+- Added `drishti/pipeline/seeds/world/cn.csv` (China: population, ages and pharmacy counts by province)
+- Changed `drishti/pipeline/world.py` (official pharmacy counts where there are no map dots), `src/catalog.json` (China), `src/world.js` (counts-only view and credits), `public/basemap/world-countries.json` (China outline on the globe), `tests/test_world.py`, `public/llms.txt`, `package.json`, CHANGELOG, DATA_SOURCES

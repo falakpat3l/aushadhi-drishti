@@ -25,6 +25,8 @@
       "osm": ["asia/malaysia-singapore-brunei"] },
     { "code": "jp", "name": "Japan", "group": "Asia Pacific", "iso2": "JP", "iso3": "JPN", "center": [138.3, 36.5], "bbox": [122.9, 24.0, 146.0, 45.6], "unit": "prefecture", "kind": "standard",
       "osm": ["asia/japan"] },
+    { "code": "cn", "name": "China", "aliases": ["prc", "zhongguo", "people's republic of china"], "group": "Asia Pacific", "iso2": "CN", "iso3": "CHN", "center": [104.0, 35.0], "bbox": [73.4, 18.1, 135.1, 53.6], "unit": "province", "kind": "standard",
+      "osm": [] },
     { "code": "au", "name": "Australia", "group": "Asia Pacific", "center": [134.0, -27.0], "kind": "own" },
     { "code": "nz", "name": "New Zealand", "short": "NZ", "group": "Asia Pacific", "center": [172.5, -41.3], "kind": "own" },
     { "code": "eu", "name": "Europe", "aliases": ["eu", "european union"], "group": "Europe", "center": [12.0, 51.0], "kind": "own" },

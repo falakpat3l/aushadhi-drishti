@@ -1,0 +1,33 @@
+# National Bureau of Statistics of China, Seventh National Population Census (1 November 2020), communiques No. 3 (population by province) and No. 5 (share aged 65 and over, rounded here to whole people); pharmacies: National Medical Products Administration (NMPA), Drug Regulation Statistics 2024, Table 13 (licensed retail pharmacies, chain stores plus single stores, end of 2024; Xinjiang includes the Xinjiang Production and Construction Corps). The 31 provinces add up to the census total of 1,409,778,724 (the national 1,411,778,724 also counts 2,000,000 in the armed forces) and the pharmacies to 683,666
+id,name,people,year,aged_65_plus,pharmacies
+CN-BJ,Beijing,21893095,2020,2911782,5158
+CN-TJ,Tianjin,13866009,2020,2045236,5640
+CN-HE,Hebei,74610235,2020,10385745,37040
+CN-SX,Shanxi,34915616,2020,4504114,18200
+CN-NM,Inner Mongolia,24049155,2020,3138415,19978
+CN-LN,Liaoning,42591407,2020,7419423,26982
+CN-JL,Jilin,24073453,2020,3757866,17487
+CN-HL,Heilongjiang,31850088,2020,4971799,24088
+CN-SH,Shanghai,24870895,2020,4048982,4434
+CN-JS,Jiangsu,84748016,2020,13729179,38093
+CN-ZJ,Zhejiang,64567588,2020,8568119,24566
+CN-AH,Anhui,61027171,2020,9160178,23910
+CN-FJ,Fujian,41540086,2020,4610950,12883
+CN-JX,Jiangxi,45188635,2020,5372929,14877
+CN-SD,Shandong,101527453,2020,15361104,47544
+CN-HA,Henan,99365519,2020,13404409,39045
+CN-HB,Hubei,57752557,2020,8426098,24865
+CN-HN,Hunan,66444864,2020,9840484,29230
+CN-GD,Guangdong,126012510,2020,10811873,68909
+CN-GX,Guangxi,50126804,2020,6115470,25776
+CN-HI,Hainan,10081232,2020,1051472,5889
+CN-CQ,Chongqing,32054159,2020,5474850,19308
+CN-SC,Sichuan,83674866,2020,14166155,51692
+CN-GZ,Guizhou,38562148,2020,4457784,21150
+CN-YN,Yunnan,47209277,2020,5074997,24831
+CN-XZ,Xizang,3648100,2020,206847,1161
+CN-SN,Shaanxi,39528999,2020,5265263,19975
+CN-GS,Gansu,25019831,2020,3147495,9432
+CN-QH,Qinghai,5923957,2020,514199,2417
+CN-NX,Ningxia,7202654,2020,692895,5871
+CN-XJ,Xinjiang,25852345,2020,2006142,13235

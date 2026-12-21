@@ -28,6 +28,7 @@ const SOON = {
   sg: [['Clinic and hospital pharmacies', 'the open list covers retail pharmacies only'], ['GP clinics and polyclinics', 'to be added from the MOH directory']],
   au: [['Smaller areas (SA4 regions)', 'state level for now; ABS regions to be added'], ['Official pharmacy counts', 'PBS-approved pharmacy numbers by state to be added']],
   eu: [['Pharmacists by region', 'Eurostat publishes pharmacists per country only, so each region shows its country figure'], ['Pharmacy dots', 'OpenStreetMap for all of Europe is too large for the weekly build']],
+  cn: [['Newer population figures', "the 2024 figures by province are published only as table images and on a data portal that refuses automated reading, so the 2020 census is used"], ['Pharmacy dots', 'OpenStreetMap barely covers China, so official pharmacy counts by province are shown instead of locations'], ['Hong Kong, Macao and Taiwan', 'not in the national census or drug regulator tables used here']],
   nz: [['Smaller areas (territorial authorities)', 'their boundary files need a free Stats NZ account to download'], ['Official pharmacy list', 'pharmacies come from OpenStreetMap for now']],
 };
 
@@ -39,6 +40,7 @@ export async function startWorld(map, ui, code) {
   // Europe has pharmacists per country instead of pharmacy locations.
   const ages = meta.ages !== false; // standard countries have no ages by region
   standardCredit = meta.credit || '';
+  countsOnly = !!meta.counts_only;
   const measures = (meta.per_pharmacist
     ? MEASURES.filter((m) => m.id !== 'per_10k').map((m) => (m.id === 'people_per_pharmacy' ? { ...m, label: 'People per pharmacist (country figure)', title: 'How many people share one pharmacist?', sub: 'Country figure, Eurostat' } : m))
     : MEASURES).filter((m) => ages || m.id !== 'share_65');
@@ -84,13 +86,13 @@ export async function startWorld(map, ui, code) {
     <div class="field"><span class="field-label">Show by</span><div class="seg" role="group" aria-label="Show by"><button type="button" data-wlevel="group">Countries</button><button type="button" data-wlevel="region">Regions</button></div></div>` : ''}
     <div class="field"><label for="w-metric">Colour by</label><select id="w-metric">${measures.map((m) => `<option value="${m.id}">${esc(m.label)}</option>`).join('')}</select></div>
     <div class="switches">
-      <label><input type="checkbox" id="w-dots-box" ${pts.rows.length ? '' : 'disabled'}><span><i class="dot" style="background:#d4860b"></i>Pharmacies <small>${pts.rows.length ? pts.rows.length.toLocaleString('en-GB') : 'none in this build'}</small></span></label>
+      ${meta.counts_only ? `<p class="note">${Number(meta.pharmacies).toLocaleString('en-GB')} licensed pharmacies, counted by ${esc(meta.unit)} (no map dots).</p>` : `<label><input type="checkbox" id="w-dots-box" ${pts.rows.length ? '' : 'disabled'}><span><i class="dot" style="background:#d4860b"></i>Pharmacies <small>${pts.rows.length ? pts.rows.length.toLocaleString('en-GB') : 'none in this build'}</small></span></label>`}
     </div>
     <div id="ranking"></div>
     <p class="note">Data built ${esc(meta.built)}. ${esc(pts.label)}.</p>`;
   document.getElementById('soon').innerHTML = (SOON[code] || STANDARD_SOON).map(([t, why]) => `<li><strong>${esc(t)}</strong><span>${esc(why)}</span></li>`).join('');
   const sel = document.getElementById('w-metric');
-  document.getElementById('w-dots-box').addEventListener('change', (e) => map.setLayoutProperty('w-dots', 'visibility', e.target.checked ? 'visible' : 'none'));
+  document.getElementById('w-dots-box')?.addEventListener('change', (e) => map.setLayoutProperty('w-dots', 'visibility', e.target.checked ? 'visible' : 'none'));
 
   let selected = null;
   let level = groups ? 'group' : 'region'; // Europe opens by country
@@ -246,8 +248,9 @@ const SOURCES = {
 // in meta.credit by the data build), pharmacies from OpenStreetMap.
 const STANDARD_SOURCES = ['Sources: official population by region, OpenStreetMap pharmacies, Natural Earth and geoBoundaries regions', 'Pharmacies © OpenStreetMap contributors (ODbL), via Geofabrik; regions: Natural Earth, geoBoundaries (CC BY 4.0)'];
 let standardCredit = '';
-const sourceLine = (code) => (SOURCES[code] ? SOURCES[code][0] : standardCredit ? `Population: ${standardCredit.split(/[,(]/)[0].trim()}; pharmacies: OpenStreetMap` : STANDARD_SOURCES[0]);
-const creditLine = (code) => (SOURCES[code] ? SOURCES[code][1] : `${standardCredit ? `Population: ${standardCredit}. ` : ''}${STANDARD_SOURCES[1]}`);
+let countsOnly = false; // China: official pharmacy counts, no OpenStreetMap dots
+const sourceLine = (code) => (SOURCES[code] ? SOURCES[code][0] : standardCredit ? `Population: ${standardCredit.split(/[,(]/)[0].trim()}; pharmacies: ${countsOnly ? 'official count by region' : 'OpenStreetMap'}` : STANDARD_SOURCES[0]);
+const creditLine = (code) => (SOURCES[code] ? SOURCES[code][1] : countsOnly ? `Sources: ${standardCredit}. Regions: Natural Earth` : `${standardCredit ? `Population: ${standardCredit}. ` : ''}${STANDARD_SOURCES[1]}`);
 
 function bboxOf(geom) {
   let w = 180, s = 90, e = -180, n = -90;

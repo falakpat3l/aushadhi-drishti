@@ -26,6 +26,9 @@ class StandardCountries(unittest.TestCase):
                 continue
             self.assertTrue(source, f"{c['name']}: the table's first line must name its source")
             self.assertTrue(all(v["people"] > 0 for v in pops.values()), c["name"])
+        cn, _ = world.official_population("cn")
+        self.assertEqual(sum(v["pharmacies_official"] for v in cn.values()), 683666)
+        self.assertEqual(sum(v["people"] for v in cn.values()), 1409778724)
         gb, _ = world.official_population("gb")
         self.assertEqual(set(gb), set(world.GB_AREAS.values()))
 
