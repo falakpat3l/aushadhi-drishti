@@ -9,6 +9,9 @@ on:
     paths: ["drishti/**", ".github/workflows/drishti-pages.yml"]
   schedule:
     - cron: "23 2 * * 1"   # Mondays 02:23 UTC (07:53 in India)
+  workflow_run:
+    workflows: ["drishti osm"]   # rebuild once the weekly OpenStreetMap job has new pharmacies
+    types: [completed]
   workflow_dispatch:
     inputs:
       refresh:
@@ -28,6 +31,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest moved to 26.04 in Nov 2026
+    env:
+      PYTHONUNBUFFERED: "1"   # show progress as it happens
     defaults:
       run:
         working-directory: drishti
@@ -47,6 +52,12 @@ jobs:
           path: drishti/pipeline/.cache
           key: drishti-data-${{ github.run_id }}
           restore-keys: drishti-data-
+      - name: Pharmacy lists for the other countries (from the weekly drishti osm job)
+        uses: actions/cache/restore@v6
+        with:
+          path: drishti/pipeline/.cache/osm-standard
+          key: drishti-osm-none
+          restore-keys: drishti-osm-
       - name: Data build (offline tests, then fetch and build)
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q osmium-tool

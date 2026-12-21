@@ -50,7 +50,7 @@ Bangladesh, Sri Lanka, Nepal, United Arab Emirates, Saudi Arabia, Qatar, Kuwait,
 |---|---|---|---|---|
 | Regions | Natural Earth admin-1 (`ne_10m_admin_1_states_provinces`), via https://github.com/nvkelso/natural-earth-vector | Public domain | First-level regions; each is cut to the country's outline in Natural Earth's India point of view, so no region crosses India's official border | GitHub |
 | Population by region | Wikidata Query Service, https://query.wikidata.org (population, P1082, of each region's Wikidata item named by Natural Earth) | CC0 | Latest value on Wikidata (the preferred statement, else the newest date); the year is shown with each region | One query per country, weekly. A country with no population for most regions is listed as coming soon |
-| Pharmacies | Geofabrik extracts of OpenStreetMap, https://download.geofabrik.de (the Gulf states share one extract; the US uses its five regional extracts) | ODbL 1.0 | Volunteer mapped, a floor | Monday refresh, osmium; positions only |
+| Pharmacies | Geofabrik extracts of OpenStreetMap, https://download.geofabrik.de (the Gulf states share one extract; the US uses its five regional extracts) | ODbL 1.0 | Volunteer mapped, a floor | Weekly job `drishti osm` (Sunday night, `.github/workflows/drishti-osm.yml`), osmium; positions only. The site build reads the saved lists |
 
 ## Planned
 

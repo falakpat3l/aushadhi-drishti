@@ -1,0 +1,51 @@
+# Weekly OpenStreetMap job for aushadhi-drishti's "standard" countries
+# (src/catalog.json): downloads the Geofabrik extracts (about 20 GB in all),
+# keeps only the pharmacies (a few MB) and saves them in a cache that the site
+# build (drishti-pages.yml) reads. Kept apart so the site build never waits for
+# these downloads. When it finishes, the site build runs again with the new data.
+name: drishti osm
+
+on:
+  schedule:
+    - cron: "23 18 * * 0"   # Sundays 18:23 UTC (23:53 in India), before the Monday site refresh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drishti-osm
+  cancel-in-progress: false
+
+jobs:
+  osm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      PYTHONUNBUFFERED: "1"   # show progress as it happens
+    defaults:
+      run:
+        working-directory: drishti
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Last week's pharmacy lists (kept if a download fails this week)
+        uses: actions/cache/restore@v6
+        with:
+          path: drishti/pipeline/.cache/osm-standard
+          key: drishti-osm-${{ github.run_id }}
+          restore-keys: drishti-osm-
+      - name: Download and read the extracts
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+          pip install -r pipeline/requirements.txt
+          python pipeline/world.py --osm-only
+          ls -la pipeline/.cache/osm-standard
+      - name: Save the pharmacy lists for the site build
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: drishti/pipeline/.cache/osm-standard
+          key: drishti-osm-${{ github.run_id }}

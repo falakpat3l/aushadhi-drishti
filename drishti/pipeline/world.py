@@ -407,21 +407,31 @@ def wikidata_population(qids, code, args):
     return {q: {"people": v[1], "people_year": v[2] or None} for q, v in best.items()}
 
 
+OSM_STANDARD = CACHE / "osm-standard"  # kept between runs by its own cache (drishti-osm.yml)
+
+
 def osm_from_geofabrik(paths, args):
-    """Pharmacies from one or more Geofabrik extracts. Each extract is read on
-    the weekly refresh (or when it has never been read) and kept as a last good
-    copy, so one extract serves several countries (the Gulf states share one)."""
+    """Pharmacies from one or more Geofabrik extracts, kept as last good copies
+    in pipeline/.cache/osm-standard/. The big downloads (about 20 GB in all) run
+    only in their own weekly job (`world.py --osm-only`, drishti-osm.yml), so the
+    site build never waits for them; it reads the last good copies. One extract
+    serves several countries (the Gulf states share one)."""
     rows, ok, failed = [], [], []
+    OSM_STANDARD.mkdir(parents=True, exist_ok=True)
     for gpath in paths:
         key = gpath.replace("/", "_")
-        last = CACHE / f"osm_{key}_last_good.json"
+        last = OSM_STANDARD / f"osm_{key}_last_good.json"
         items = None
-        if not args.offline and osm.osmium_ready() and (args.refresh or not last.exists()):
+        if getattr(args, "osm", False) and not args.offline and osm.osmium_ready():
             work = PIPELINE / ".osm-work"
             try:
-                pbf = download(GEOFABRIK.format(gpath), name=f"{key}.osm.pbf", refresh=True, timeout=5400, folder=work)
+                t0 = time.time()
+                print(f"[osm] {gpath}: downloading", flush=True)
+                pbf = download(GEOFABRIK.format(gpath), name=f"{key}.osm.pbf", refresh=True, timeout=1800, folder=work)
+                print(f"[osm] {gpath}: {pbf.stat().st_size // 2**20} MB in {time.time() - t0:.0f} s, reading pharmacies", flush=True)
                 items = [it for it in osm.extract(pbf, work) if it["kind"] == "pharmacy"]
                 last.write_text(json.dumps(items))
+                print(f"[osm] {gpath}: {len(items)} pharmacies, {time.time() - t0:.0f} s in all", flush=True)
             except Exception as exc:
                 print(f"[warn] {gpath}: {type(exc).__name__}: {exc}"[:200])
             finally:
@@ -568,7 +578,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--osm", action="store_true", help="also download the Geofabrik extracts for the standard countries")
+    ap.add_argument("--osm-only", action="store_true", help="only download the Geofabrik extracts (the weekly drishti-osm job)")
     args = ap.parse_args()
+    if args.osm_only:
+        args.osm = True
+        done = set()
+        for c in STANDARD:
+            todo = [g for g in c["osm"] if g not in done]
+            if todo:
+                _, ok, failed = osm_from_geofabrik(todo, args)
+                done.update(todo)
+                note(f"{c['code']}_osm", not failed, f"read {', '.join(ok) or 'none'}" + (f"; failed {', '.join(failed)}" if failed else ""))
+        return
     built = []
     jobs = [(code, COUNTRIES[code], fn) for code, fn in (("sg", build_sg), ("nz", build_nz), ("au", build_au), ("eu", build_eu))]
     jobs += [(c["code"], c, lambda a, c=c: build_standard(c, a)) for c in STANDARD]
@@ -586,8 +608,9 @@ def main():
                     note("eu_countries", False, f"{type(exc).__name__}: country shapes made from regions")
                 groups = eu_groups(regions, shapes)
                 note("eu_countries", True, f"{len(groups)} countries")
-            if cfg.get("kind") == "standard" and sum(1 for r in regions if r.get("people")) < 0.5 * len(regions):
-                note(f"{code}_build", False, "population could not be read for most regions: listed as coming soon")
+            if cfg.get("kind") == "standard" and (not points or sum(1 for r in regions if r.get("people")) < 0.5 * len(regions)):
+                why = "no pharmacies yet (the weekly OpenStreetMap job has not run)" if not points else "population could not be read for most regions"
+                note(f"{code}_build", False, f"{why}: listed as coming soon")
                 continue
             ages = any(r.get("share_65") is not None for r in regions)
             write(code, cfg, regions, points, label, basemap(cfg, args), groups, None if ages else {"people_per_pharmacy": 1.0})
