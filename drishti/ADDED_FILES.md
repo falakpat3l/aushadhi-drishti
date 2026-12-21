@@ -84,3 +84,9 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 ## Version 0.13
 - Added `drishti/pipeline/hops.py` and its output `drishti/public/basemap/world-countries.json` (country outlines for clicking on the globe: Survey of India outline for India, Natural Earth for the rest)
 - Changed `src/countries.js` (seamless flight, clickable countries), `src/main.js`, `src/map.js`, `src/world.js`, `src/layers/index.js`, `src/style.css`, `index.html`, `pipeline/world.py` (Singapore dashes), `tests/test_pipeline.py`, CHANGELOG
+
+## Version 1.1
+- Merged upstream God's Eye View (about 7,000 commits, outside `drishti/`; root README kept with our header; `ci.yml` and the root `package-lock.json` taken from upstream)
+- Added `drishti/src/analysis.js` (geometry and numbers for the tools, shared with the MCP server), `drishti/src/tools.js` (Search, Nearby, Draw an area, Inspect view), `drishti/src/share.js` (share links), `drishti/public/llms.txt`, `drishti/mcp/` (MCP server, its README, test and package files), `drishti/tests/analysis.test.mjs`
+- Changed `drishti/src/map.js` (MapLibre 6 module build), `src/main.js`, `src/ask.js` (search first), `src/askRules.js` (shared district spellings), `src/layers/index.js` (tool hooks), `src/style.css`, `index.html` (Tools section, tool bar), `pipeline/build.py` (writes `pincodes.json`), `tests/phase_checks.py` (tools check), `package.json`, `package-lock.json`, `.github/workflows/drishti-pages.yml` (Node 24, new tests), README, CHANGELOG, screenshots
+

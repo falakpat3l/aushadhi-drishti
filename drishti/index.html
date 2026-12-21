@@ -23,8 +23,8 @@
     <a class="brand" href="./">aushadhi-drishti</a>
     <span class="tag">medicine access, India</span>
     <form id="ask" class="ask" role="search" autocomplete="off">
-      <label for="ask-input" class="sr-only">Ask the map</label>
-      <input id="ask-input" type="search" placeholder="Ask: fewest generic stores in Gujarat" />
+      <label for="ask-input" class="sr-only">Search a place or ask the map</label>
+      <input id="ask-input" type="search" placeholder="Search a pincode or place, or ask a question" />
       <button type="submit">Ask</button>
     </form>
     <button id="theme-toggle" class="icon" type="button" aria-label="Switch theme">☾</button>
@@ -53,6 +53,7 @@
       } catch (e) {}
     </script>
     <nav id="crumbs" class="crumbs" aria-label="Where you are"></nav>
+    <div id="tool-bar" class="tool-bar" role="toolbar" aria-label="Tool" hidden></div>
     <div id="legend" class="legend"></div>
   </main>
 
@@ -65,6 +66,10 @@
     <section id="answer-section" hidden>
       <h2>Answer</h2>
       <div id="answer"></div>
+    </section>
+    <section id="tools-section">
+      <h2>Tools</h2>
+      <div id="tools"></div>
     </section>
     <section>
       <h2>Layers</h2>

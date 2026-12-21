@@ -261,3 +261,35 @@ body.arriving .arrive-pill { opacity: 0.92; animation: pulse 1.4s ease-in-out in
   background: var(--chrome); color: var(--chrome-fg); font: 500 12px var(--mono); white-space: nowrap; box-shadow: var(--shadow); }
 .hop-tip[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .arrive-snap, .panel section, .crumbs, .legend { transition: none; } body.arriving .arrive-pill { animation: none; } }
+
+/* Tools (Nearby, Draw an area, Inspect view, Copy link) and the bar a tool shows on the map */
+.tool-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.tool-row button {
+  height: 38px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); cursor: pointer;
+  font: 500 12px var(--mono); letter-spacing: 0.04em;
+}
+.tool-row button:hover { background: var(--hover); }
+.tool-row button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tool-bar {
+  position: absolute; z-index: 3; top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+  max-width: min(560px, calc(100% - 28px)); padding: 8px 10px; border-radius: var(--r);
+  background: var(--chrome); color: var(--chrome-fg); box-shadow: var(--shadow); font: 13px var(--mono);
+}
+.tool-bar[hidden] { display: none; }
+.tool-bar span { padding: 0 4px; }
+@media (min-width: 701px) {
+  body.panel-open .tool-bar { left: calc((100% - var(--panel-w) - 2 * var(--gap)) / 2); max-width: calc(100% - var(--panel-w) - 4 * var(--gap)); }
+}
+.tool-bar button, .tool-bar select {
+  height: 30px; padding: 0 10px; border: 1px solid var(--chrome-line); border-radius: 8px;
+  background: transparent; color: inherit; font: 12px var(--mono); cursor: pointer;
+}
+.tool-bar select { width: auto; }
+.tool-bar button:disabled { opacity: 0.45; cursor: default; }
+table.kv td small { color: var(--muted); font-size: 11px; display: block; }
+body.tool-on .crumbs { display: none; }
+@media (max-width: 700px) {
+  .tool-bar { top: 8px; font-size: 12px; gap: 6px; width: calc(100% - 16px); }
+  .tool-bar span { flex-basis: 100%; text-align: center; }
+}

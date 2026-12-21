@@ -30,6 +30,9 @@ export async function registerLayers(map, ui) {
   let level = 'district'; // 'state', 'district' or 'pincode'
   const stateBySlug = new Map(meta.states.map((s) => [s.slug, s]));
   let current = null; // the picked state, or null for all of India
+  let openLgd = null; // the district whose details are open
+  // Tools and share links listen for this to keep the address bar up to date.
+  const changed = () => window.dispatchEvent(new Event('ad:change'));
 
   const osmLink = (id) => `<a href="https://www.openstreetmap.org/${osmPath(id)}" target="_blank" rel="noopener">view on OpenStreetMap</a>`;
   const layers = {
@@ -107,6 +110,7 @@ export async function registerLayers(map, ui) {
     else districts.paint(metricSel.value);
     drawRanking();
     crumbs();
+    changed();
   }
 
   function drawRanking() {
@@ -145,6 +149,7 @@ export async function registerLayers(map, ui) {
     current = slug ? stateBySlug.get(slug) || null : null;
     statePick.value = current ? current.slug : '';
     districts.select(null);
+    openLgd = null;
     if (current && level === 'state') setLevel('district');
     districts.setFocus(current ? current.slug : null);
     if (current && metricSel.value === 'gap_score') metricSel.value = 'gap_score_state';
@@ -163,17 +168,20 @@ export async function registerLayers(map, ui) {
     await pincodes.setState(current ? current.slug : null);
     const pts = current ? await loadJSON(`states/${current.slug}/points.json`) : EMPTY;
     for (const k of Object.keys(POINT_STYLES)) layers[k].setRows(pts[k] || []);
+    changed();
   }
 
   function openDistrict(p, fly) {
     const st = stateBySlug.get(p.slug);
     districts.select(p.lgd);
+    openLgd = p.lgd;
     crumbs(p.name);
     if (fly) {
       const f = districts.features.find((x) => x.properties.lgd === p.lgd);
       if (f) fitTo(map, bboxOf(f.geometry));
     }
     ui.showDetail(`${p.name}, ${p.state}`, districtDetail(p, meta.india.districts, st ? st.districts : 0));
+    changed();
   }
 
   // Fly to a district (by LGD code, or by name) and open its details.
@@ -192,6 +200,7 @@ export async function registerLayers(map, ui) {
 
   // Taps and clicks: dots first, then pincodes, then districts.
   map.on('click', (e) => {
+    if (map.__adCapture) return; // a tool (Nearby, Draw an area) is listening to taps
     const dotLayers = Object.values(layers).filter((l) => l.layerId).map((l) => l.layerId).filter((id) => map.getLayoutProperty(id, 'visibility') === 'visible');
     const box = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
     const dot = dotLayers.length ? map.queryRenderedFeatures(box, { layers: dotLayers })[0] : null;
@@ -244,6 +253,7 @@ export async function registerLayers(map, ui) {
     if (level === 'state') states.paint(metricSel.value);
     else districts.paint(metricSel.value);
     crumbs();
+    changed();
   });
   ui.layerList.querySelectorAll('button[data-level]').forEach((b) => b.addEventListener('click', () => setLevel(b.dataset.level)));
   statePick.addEventListener('change', () => pickState(statePick.value));
@@ -268,8 +278,21 @@ export async function registerLayers(map, ui) {
 
   return {
     meta, districts, pincodes, layers, showDistrict, pickState,
+    // Close the open district (a tool result now fills the details card).
+    clearDistrict: () => {
+      districts.select(null);
+      openLgd = null;
+      crumbs(null);
+    },
+    setLevel: (l) => (['state', 'district', 'pincode'].includes(l) && (l !== 'pincode' || current) ? setLevel(l) : null),
     get state() {
       return current;
+    },
+    get level() {
+      return level;
+    },
+    get openLgd() {
+      return openLgd;
     },
   };
 }

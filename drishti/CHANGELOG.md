@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+Ideas from the latest God's Eye View, made for the pharmacy map:
+- Search: the box at the top now also takes a pincode, a district or state name, or coordinates ("21.70, 72.99" or a geo: link) and flies there. No geocoder and no key; questions still go to Ask the map.
+- Share links: the address bar always holds the current view (state, district, pincode, Show by, Colour by, layers, Nearby, drawn area, map position), so a copied link reopens the same picture. A Copy link button sits in the new Tools section.
+- Nearby: tap a spot, or use your location (it stays in the browser), to see government health centres, pharmacies and hospitals within 1 to 25 km, the nearest of each, the closest pincodes and the district's Kendra count.
+- Draw an area: tap corners to draw any shape and see its area, people, Kendras, people per Kendra, health centres, dots inside and the districts it covers.
+- Inspect view: with nothing selected, a summary of what is on screen, with the districts most and least in need.
+- AI agent access: `llms.txt` on the site, and an MCP server (`drishti/mcp/`) so Claude, ChatGPT and other agents can query the same data with the same code.
+- The data build also writes `data/pincodes.json`, a light index of every pincode's centre and totals.
+- Latest tools: MapLibre GL 6 and Vite 8; builds run on Node 24.
+- Synced with about 7,000 new God's Eye View commits from upstream (outside `drishti/`).
+
 ## 1.0.1
 - Weekly refresh is sturdier: a failed download is tried again up to three times, and if a site is still down the build uses its last good copy instead of stopping.
 - Builds run on Ubuntu 24.04 (pinned), since GitHub moved its default runner to Ubuntu 26.04 in November 2026.

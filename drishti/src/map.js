@@ -2,10 +2,10 @@
 // No street-map tiles and no API keys: everything on it comes from the
 // boundary and data files in public/. Pinch, scroll, trackpad and
 // double-tap zoom all work; rotation and tilt are off so north stays up.
-// The 'CSP' build of MapLibre with its worker as a separate file: this is the
-// build that survives Vite's minifier (the default one breaks in version 5).
-import maplibregl from 'maplibre-gl/dist/maplibre-gl-csp.js';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url';
+// MapLibre 6 ships as ES modules with its worker as a separate file. Vite copies
+// the worker next to the build, and setWorkerUrl tells MapLibre where it is.
+import * as maplibregl from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 maplibregl.setWorkerUrl(workerUrl);
 import 'maplibre-gl/dist/maplibre-gl.css';

@@ -10,7 +10,7 @@ An open, map-based "god's-eye view" of India's pharmacy supply side, built only 
 
 ## Credit
 
-This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view) by **Bilawal Sidhu** (MIT licence). It keeps the same idea, one map that brings public signals together, and some of its look (monospace labels, a heads-up style). Since version 0.8 the map is a flat map of India drawn with MapLibre GL instead of a CesiumJS globe: lighter, sharp on phones, and pinch and trackpad friendly. The original code is kept, unchanged, in the rest of this repository. This app lives only in the `drishti/` folder. See `LICENSE` for both copyright lines.
+This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view) by **Bilawal Sidhu** (MIT licence). It keeps the same idea, one map that brings public signals together, and some of its look (monospace labels, a heads-up style). Since version 0.8 the map is drawn with MapLibre GL (version 6 since 1.1) instead of a CesiumJS globe: lighter, sharp on phones, and pinch and trackpad friendly. The original code is kept, unchanged, in the rest of this repository. This app lives only in the `drishti/` folder. See `LICENSE` for both copyright lines.
 
 ## Rules this project follows
 
@@ -34,6 +34,7 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 | 6 | Weekly refresh (GitHub Actions, Mondays) and a design for opt-in stock sharing ([design doc](docs/design-opt-in-stock-sharing.md)) | Done |
 | 7 | All of India, the official map of India, OpenStreetMap data from Geofabrik, state picker | Done |
 | 9 | Other countries: Singapore, New Zealand, Australia and Europe (country switch; access score from people per pharmacy or pharmacist and share aged 65+) | Done |
+| 10 | Ideas from the latest God's Eye View: search, share links, Nearby, Draw an area, Inspect view, and AI agent access (`llms.txt` and an [MCP server](mcp/README.md)) | Done |
 
 ## Folder map
 
@@ -49,9 +50,13 @@ drishti/
     credits.js          attribution line, always visible
     insights.js         gap score and per-person measures
     medicine.js         alerts layer, timeline, medicine check
-    ask.js, askRules.js "Ask the map" box and its rules
+    ask.js, askRules.js "Ask the map" box and its rules (search goes first)
+    tools.js            Nearby, Draw an area, Inspect view and search
+    share.js            share links: the address bar holds the view
+    analysis.js         geometry and numbers for the tools (shared with the MCP server)
     layers/             one file per map layer (basemap.js draws the official map of India)
-  public/               files served as they are (logo, map of India, built data)
+  public/               files served as they are (logo, map of India, built data, llms.txt for AI agents)
+  mcp/                  MCP server so AI agents can query the data (see mcp/README.md)
   pipeline/             data build (Python): download, clean, place, write
     build.py            run this to make public/data/ (all of India)
     world.py            run this to make public/data/world/ (Singapore, New Zealand, Australia, Europe)

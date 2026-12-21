@@ -1,0 +1,36 @@
+# aushadhi-drishti
+
+> An open map of access to medicines in India, built only from public data: Jan Aushadhi Kendras (government generic medicine stores), population, government health centres and pharmacies mapped in OpenStreetMap, by state, district and pincode. It scores every district from 0 (well served) to 100 (most in need of a new generic medicine store). Made by Falak Patel (https://falakpatel.com), a pharmacist and medical device engineer, as a fork of God's Eye View by Bilawal Sidhu.
+
+Information only, not for treatment decisions. No personal data: areas are totals, and only public outlets show as single dots.
+
+## The map
+
+- [Live map](https://falakpatel.com/aushadhi-drishti/): all of India, plus Singapore, New Zealand, Australia and Europe
+- [Code and data sources](https://github.com/falakpat3l/aushadhi-drishti/tree/main/drishti)
+- [How the gap score works](https://github.com/falakpat3l/aushadhi-drishti/blob/main/drishti/docs/gap-score.md)
+
+## Data files (JSON, open, refreshed every Monday)
+
+All under https://falakpatel.com/aushadhi-drishti/data/
+
+- [meta.json](https://falakpatel.com/aushadhi-drishti/data/meta.json): build date, totals for India, every state (name, slug, bbox, population, Kendras, counts of dots) and which sources worked
+- [districts.geojson](https://falakpatel.com/aushadhi-drishti/data/districts.geojson): every district (LGD code, name, state, Census 2011 population, official Kendra count, health centres, OpenStreetMap pharmacies and hospitals, people per Kendra, Kendras per lakh people, gap_score 0 to 100, gap_rank)
+- [states.geojson](https://falakpatel.com/aushadhi-drishti/data/states.geojson): the same measures added up by state
+- [pincodes.json](https://falakpatel.com/aushadhi-drishti/data/pincodes.json): every pincode's centre, state, district LGD code, post office and counts (fields listed in the file)
+- states/{slug}/pincodes.geojson: pincode areas of one state
+- states/{slug}/points.json: dots of one state (government health centres, OpenStreetMap pharmacies and hospitals); field names are in the file
+
+## Share links
+
+Any view of the map is a link. Parameters: state (slug), district (LGD code), pin (pincode), by (state, district or pincode), colour (measure), show (layers), near (lon,lat,radius_km), area (lon,lat;lon,lat;... corners), at (lon,lat,zoom). Example: https://falakpatel.com/aushadhi-drishti/?near=72.99,21.70,5
+
+## For AI agents (MCP)
+
+An MCP server answers from the same data with the same code as the map: tools india_overview, find_place, rank_districts, nearby, area_summary and data_sources.
+
+- [Set-up](https://github.com/falakpat3l/aushadhi-drishti/blob/main/drishti/mcp/README.md)
+
+## Sources
+
+PMBJP and PIB (Kendra counts), Census 2011 (population), NIC HealthGIS (government health centres), data.gov.in (pincode boundaries), LGD via india-geodata (districts), OpenStreetMap contributors via Geofabrik (ODbL), CDSCO (drug quality alert counts). The map of India follows the Survey of India.

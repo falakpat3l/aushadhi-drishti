@@ -26,6 +26,9 @@ export function value(p, id) {
 // Names too common to read as a district on their own (Delhi has districts
 // called North, East, Central...); they still match as "North district" etc.
 const VAGUE = new Set(['north', 'south', 'east', 'west', 'central', 'north east', 'north west', 'south east', 'south west', 'mon', 'new delhi']);
+// Common spellings that differ from the official district names (shared with search).
+export const DISTRICT_ALIASES = { ahmedabad: 'Ahmadabad', dahod: 'Dohad', kutch: 'Kachchh', mehsana: 'Mahesana', panchmahal: 'Panch Mahals', banaskantha: 'Banas Kantha', sabarkantha: 'Sabar Kantha', 'chhota udaipur': 'Chhotaudepur', aravalli: 'Arvalli', dangs: 'Dang', 'vav-tharad': 'Banas Kantha', 'vav tharad': 'Banas Kantha', bangalore: 'Bengaluru Urban', bengaluru: 'Bengaluru Urban', gurgaon: 'Gurugram', calcutta: 'Kolkata', bombay: 'Mumbai', madras: 'Chennai', trivandrum: 'Thiruvananthapuram', baroda: 'Vadodara', allahabad: 'Prayagraj', 'ahmednagar': 'Ahmednagar', 'aurangabad': 'Aurangabad' };
+
 const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function findDistricts(q, names) {
@@ -37,7 +40,7 @@ function findDistricts(q, names) {
     if (new RegExp(`\\b${escRe(ln)}\\b`).test(low) && !hits.includes(n)) hits.push(n);
   }
   // Common spellings that differ from the official names.
-  const aliases = { ahmedabad: 'Ahmadabad', dahod: 'Dohad', kutch: 'Kachchh', mehsana: 'Mahesana', panchmahal: 'Panch Mahals', banaskantha: 'Banas Kantha', sabarkantha: 'Sabar Kantha', 'chhota udaipur': 'Chhotaudepur', aravalli: 'Arvalli', dangs: 'Dang', 'vav-tharad': 'Banas Kantha', 'vav tharad': 'Banas Kantha', bangalore: 'Bengaluru Urban', bengaluru: 'Bengaluru Urban', gurgaon: 'Gurugram', calcutta: 'Kolkata', bombay: 'Mumbai', madras: 'Chennai', trivandrum: 'Thiruvananthapuram', baroda: 'Vadodara', allahabad: 'Prayagraj', 'ahmednagar': 'Ahmednagar', 'aurangabad': 'Aurangabad' };
+  const aliases = DISTRICT_ALIASES;
   for (const [a, n] of Object.entries(aliases)) if (new RegExp(`\\b${escRe(a)}\\b`).test(low) && names.includes(n) && !hits.includes(n)) hits.push(n);
   return hits;
 }

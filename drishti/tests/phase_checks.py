@@ -108,4 +108,54 @@ def world_view(page, name):
     assert not errors, "; ".join(errors)
 
 
-STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view)]
+def tools_check(page, name):
+    """Phase 10: search, Nearby, Draw an area, Inspect view and share links (ideas from God's Eye View)."""
+    page.evaluate("() => window.__ad.layers.pickState(null)")
+    page.wait_for_timeout(600)
+    # Search: a pincode flies there and opens its card.
+    page.fill("#ask-input", "392001")
+    page.press("#ask-input", "Enter")
+    page.wait_for_function("document.querySelector('#detail-title').innerText.includes('392001')", timeout=20000)
+    assert "Bharuch" in page.inner_text("#detail"), "pincode card should name Bharuch district"
+    page.wait_for_function("location.search.includes('pin=392001')", timeout=5000)
+    # Search: a place name.
+    page.fill("#ask-input", "Ahmedabad")
+    page.press("#ask-input", "Enter")
+    page.wait_for_function("document.querySelector('#detail-title').innerText.includes('Ahmadabad')", timeout=15000)
+    # Nearby: tap the map with the tool on.
+    page.click("button[data-tool=nearby]")
+    assert page.is_visible("#tool-bar"), "Nearby bar missing"
+    r = page.evaluate("() => window.__ad.tools.runNearby([72.99, 21.70], 10).then(x => x.kinds.gov.count)")
+    page.wait_for_function("document.querySelector('#detail-title').innerText.includes('Within 10 km')", timeout=15000)
+    assert r > 0, "Nearby found no government health centres around Bharuch"
+    page.wait_for_function("location.search.includes('near=72.99,21.7,10')", timeout=5000)
+    page.click("#tool-bar button[data-act=done]")
+    page.screenshot(path=f"docs/images/{name}-nearby.png")
+    # Draw an area: a box around Bharuch city.
+    a = page.evaluate("() => window.__ad.tools.drawArea([[72.9, 21.6], [73.1, 21.6], [73.1, 21.8], [72.9, 21.8]])")
+    assert a["population_2011_est"] > 50000, f"area population too small: {a}"
+    assert a["districts"][0]["name"] == "Bharuch", f"area should be mostly Bharuch: {a['districts'][:2]}"
+    assert "Your area" in page.inner_text("#detail-section"), "area card missing"
+    page.wait_for_function("location.search.includes('area=')", timeout=5000)
+    page.screenshot(path=f"docs/images/{name}-area.png")
+    # Inspect view.
+    page.click("button[data-tool=inspect]")
+    assert "In view" in page.inner_text("#detail-section"), "Inspect card missing"
+    # A shared link opens the same view.
+    link = page.url
+    p2 = page.context.browser.new_page(viewport=page.viewport_size)
+    errors = []
+    p2.on("pageerror", lambda e: errors.append(str(e)))
+    p2.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    from browser_check import stub_outside
+    p2.route("**/*", stub_outside)
+    p2.goto(link, wait_until="networkidle")
+    p2.wait_for_function("window.__ad && window.__ad.ready", timeout=30000)
+    p2.wait_for_timeout(1500)
+    assert p2.eval_on_selector("#state-pick", "el => el.value") == "gujarat", "shared link did not open Gujarat"
+    assert p2.evaluate("() => (window.__ad.tools.shape || []).length") == 4, "shared link did not redraw the area"
+    p2.close()
+    assert not errors, "; ".join(errors)
+
+
+STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view), ("tools", tools_check)]

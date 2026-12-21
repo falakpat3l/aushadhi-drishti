@@ -16,7 +16,7 @@ const EXAMPLES = [
 
 const fmt = (v) => (v == null ? 'n/a' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }));
 
-export function setupAsk(ui, layers) {
+export function setupAsk(ui, layers, tools = null) {
   const form = document.getElementById('ask');
   const input = document.getElementById('ask-input');
   form.hidden = false;
@@ -25,6 +25,9 @@ export function setupAsk(ui, layers) {
   const find = (name, state) => districts.find((x) => x.name === name && (!state || x.state === state)) || districts.find((x) => x.name === name);
 
   async function answer(question) {
+    // A pincode, place name or coordinates: fly there (Search).
+    const found = tools ? await tools.goTo(question) : null;
+    if (found) return found;
     const plan = parseQuestion(question, districts, layers.state ? layers.state.name : null);
     if (plan.kind === 'rank') {
       const st = layers.meta.states.find((s) => s.name === plan.state);

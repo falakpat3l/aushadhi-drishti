@@ -337,6 +337,22 @@ def main():
             "centre_data": state not in no_centres,
         })
 
+    # One small index of every pincode for search, Nearby, Draw an area and the
+    # MCP server: where its centre is and its totals (no shapes, so it stays light).
+    pin_rows = []
+    for p in pincodes:
+        if not p["state"]:
+            continue  # the middle falls outside every district (sea or border)
+        lon, lat = p["center"]
+        pin_rows.append([p["pincode"], geo.slug(p["state"]), round(lon, 4), round(lat, 4), p.get("jak", 0),
+                         p.get("osm_pharmacy", 0), p.get("osm_hospital", 0), p.get("gov_facilities", 0),
+                         p.get("district_lgd"), p.get("office", "")])
+    pin_rows.sort(key=lambda r: r[0])
+    (OUT / "pincodes.json").write_text(json.dumps({
+        "fields": ["pincode", "state", "lon", "lat", "jak", "osm_pharmacy", "osm_hospital", "gov_facilities", "district_lgd", "office"],
+        "rows": pin_rows,
+    }, separators=(",", ":")))
+
     medicines.build_medicines(args, files, note)
     meta = {
         "built": time.strftime("%Y-%m-%d"),
