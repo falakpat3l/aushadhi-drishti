@@ -1,7 +1,7 @@
 {
   "name": "aushadhi-drishti",
   "private": true,
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Open map of India's pharmacy supply side, built only from public data.",
   "type": "module",
   "license": "MIT",

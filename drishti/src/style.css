@@ -246,10 +246,10 @@ ol.results li::marker { color: var(--saffron); font-family: var(--mono); }
 .country-tabs .tabs { margin: 18px 0 0; }
 body.leaving .panel section, body.leaving .crumbs, body.leaving .legend,
 body.arriving .panel section, body.arriving .crumbs, body.arriving .legend { opacity: 0; }
-.panel section, .crumbs, .legend { transition: opacity 0.45s ease; }
+.panel section, .crumbs, .legend { transition: opacity 0.25s ease; }
 body.leaving .panel { opacity: 1; }
 .arrive-snap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; z-index: 1;
-  transition: opacity 0.5s ease; }
+  transition: opacity 0.25s ease; }
 .arrive-snap.gone { opacity: 0; }
 .arrive-pill { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 2; pointer-events: none;
   padding: 7px 14px; border-radius: 999px; background: var(--chrome); color: var(--chrome-fg);

@@ -10,6 +10,7 @@
 import { mapColors, onThemeChange } from './theme.js';
 
 import catalog from './catalog.json';
+import { fetchJSON } from './data.js';
 
 // Every place the map covers (src/catalog.json, shared with the data build).
 export const COUNTRIES = catalog.countries.map(({ osm, ...k }) => k);
@@ -116,6 +117,14 @@ export function countryPicker(el, current, map) {
     }
   });
   list.addEventListener('mousedown', (e) => e.preventDefault()); // keep the box focused while picking
+  list.addEventListener('pointerover', (e) => {
+    const li = e.target.closest('li[data-i]');
+    if (li && ready.has(shown[Number(li.dataset.i)]?.code)) prefetchCountry(shown[Number(li.dataset.i)].code);
+  });
+  chips.addEventListener('pointerover', (e) => {
+    const b = e.target.closest('button[data-code]');
+    if (b) prefetchCountry(b.dataset.code);
+  });
   list.addEventListener('click', (e) => {
     const li = e.target.closest('li[data-i]');
     if (li) choose(shown[Number(li.dataset.i)]);
@@ -135,10 +144,24 @@ export function countryPicker(el, current, map) {
   return { findCountry };
 }
 
+// Start downloading a country's files early (on hover, focus or the first
+// tap), so its page opens from the browser cache instead of waiting.
+const warmed = new Set();
+export function prefetchCountry(code) {
+  if (code == null || warmed.has(code)) return;
+  warmed.add(code);
+  const base = import.meta.env.BASE_URL;
+  const files = code
+    ? ['meta.json', 'regions.geojson', 'points.json', 'basemap.json'].map((f) => `${base}data/world/${code}/${f}`)
+    : [`${base}data/meta.json`, `${base}data/districts.geojson`, `${base}data/states.geojson`, `${base}basemap/india-basemap.json`];
+  for (const f of files) fetch(f, { priority: 'low' }).catch(() => {});
+}
+
 // Fly to another country and open its page. `area` opens one European country.
 export function goToCountry(code, map, area = null) {
   if (leaving) return;
   leaving = true;
+  prefetchCountry(code);
   const to = COUNTRIES.find((k) => k.code === code) || COUNTRIES[0];
   const url = new URL(window.location.href);
   url.searchParams.delete('area');
@@ -157,7 +180,7 @@ export function goToCountry(code, map, area = null) {
   map.setMinZoom(1);
   const from = map.getCenter();
   const far = Math.min(1, distanceKm([from.lng, from.lat], to.center) / 9000);
-  map.flyTo({ center: to.center, zoom: OVERVIEW_ZOOM, bearing: 0, duration: 1100 + far * 700, curve: 1.3, easing: easeInOut, essential: true });
+  map.flyTo({ center: to.center, zoom: OVERVIEW_ZOOM, bearing: 0, duration: 500 + far * 350, curve: 1.3, easing: easeInOut, essential: true });
   let done = false;
   const finish = () => {
     if (done) return;
@@ -169,7 +192,7 @@ export function goToCountry(code, map, area = null) {
     map.once('render', finish); // the picture is taken right after a frame is drawn
     map.triggerRepaint();
   });
-  setTimeout(finish, 3500); // in case the map never reports the end
+  setTimeout(finish, 2000); // in case the map never reports the end
 }
 
 // Turn every data layer transparent, leaving the plain globe.
@@ -178,7 +201,7 @@ function fadeData(map) {
   for (const layer of map.getStyle().layers) {
     if (BASE.includes(layer.id)) continue;
     for (const p of props[layer.type] || []) {
-      map.setPaintProperty(layer.id, `${p}-transition`, { duration: 450, delay: 0 });
+      map.setPaintProperty(layer.id, `${p}-transition`, { duration: 250, delay: 0 });
       map.setPaintProperty(layer.id, p, 0);
     }
   }
@@ -238,12 +261,14 @@ export function arrive(map, zoomIn) {
     document.body.classList.remove('arriving');
     if (snap) {
       snap.classList.add('gone');
-      setTimeout(() => snap.remove(), 600);
+      setTimeout(() => snap.remove(), 300);
     }
-    setTimeout(zoomIn, snap ? 380 : 0);
+    zoomIn();
   };
+  // Start as soon as the new data is drawn; do not wait for every far-off tile.
   map.once('idle', start);
-  setTimeout(start, 4000);
+  map.once('render', () => requestAnimationFrame(start));
+  setTimeout(start, 1200);
 }
 
 // If the data cannot load, still take the picture away.
@@ -255,7 +280,7 @@ export function clearArrival() {
 // Plain land for the whole world, drawn under everything, so a flight
 // between countries passes over continents, not empty sea.
 export async function addWorldLand(map, beforeId) {
-  const data = await (await fetch(`${import.meta.env.BASE_URL}basemap/world-land.json`)).json();
+  const data = await fetchJSON(`${import.meta.env.BASE_URL}basemap/world-land.json`);
   map.addSource('world-land', { type: 'geojson', data });
   map.addLayer({ id: 'world-land', type: 'fill', source: 'world-land', paint: { 'fill-color': mapColors().neighbour } }, beforeId);
   onThemeChange(() => map.setPaintProperty('world-land', 'fill-color', mapColors().neighbour));
@@ -264,7 +289,7 @@ export async function addWorldLand(map, beforeId) {
 // The other countries on the globe: a marked dot and name for each, and their
 // outlines, which light up on hover. Click or tap one to fly there.
 export async function addCountryHops(map, current) {
-  const shapes = await (await fetch(`${import.meta.env.BASE_URL}basemap/world-countries.json`)).json();
+  const shapes = await fetchJSON(`${import.meta.env.BASE_URL}basemap/world-countries.json`);
   shapes.features = shapes.features.filter((f) => f.properties.code !== current);
   const pins = COUNTRIES.filter((k) => k.code !== current).map((k) => ({ type: 'Feature', properties: { code: k.code, name: k.short || k.name }, geometry: { type: 'Point', coordinates: k.center } }));
   map.addSource('hops', { type: 'geojson', data: shapes });
@@ -321,6 +346,7 @@ export async function addCountryHops(map, current) {
     const p = f.properties;
     const name = COUNTRIES.find((k) => k.code === p.code)?.name;
     tip.textContent = p.area ? `${p.name} · open ${name} →` : `Open ${name} →`;
+    prefetchCountry(p.code);
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
     tip.hidden = false;
     map.getCanvas().style.cursor = 'pointer';

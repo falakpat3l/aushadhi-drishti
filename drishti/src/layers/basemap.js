@@ -2,6 +2,7 @@
 // the way the Government of India shows it (all of Jammu and Kashmir, Ladakh
 // and Arunachal Pradesh inside India). Built by pipeline/basemap.py.
 import { mapColors, onThemeChange } from '../theme.js';
+import { fetchJSON } from '../data.js';
 import { addCredit } from '../credits.js';
 
 const FONT = ['NotoSans-Regular'];
@@ -12,8 +13,7 @@ const FONT_ITALIC = ['NotoSans-Italic'];
 export const BEFORE = 'state-lines';
 
 export async function addBasemap(map) {
-  const res = await fetch(`${import.meta.env.BASE_URL}basemap/india-basemap.json`);
-  const data = await res.json();
+  const data = await fetchJSON(`${import.meta.env.BASE_URL}basemap/india-basemap.json`);
   const c = mapColors();
   const labels = (kind) => ({
     type: 'FeatureCollection',

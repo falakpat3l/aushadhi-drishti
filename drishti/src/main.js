@@ -8,6 +8,7 @@ import { startWorld } from './world.js';
 import { arrivingFlight, countryPicker, clearArrival, COUNTRIES, findCountry, goToCountry } from './countries.js';
 import { setupTools } from './tools.js';
 import { setupShare } from './share.js';
+import { preload } from './data.js';
 
 setupTheme();
 const ui = setupPanel();
@@ -25,6 +26,7 @@ window.__ad = { map, ui, ready: false };
 const asked = new URLSearchParams(window.location.search).get('country');
 const country = COUNTRIES.some((k) => k.code && k.code === asked) ? asked : '';
 countryPicker(document.getElementById('country-tabs'), country, map);
+preload(country); // all the data downloads start now, in parallel with the map engine
 
 map.on('load', () => {
   if (country) {

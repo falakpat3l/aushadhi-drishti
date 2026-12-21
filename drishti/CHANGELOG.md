@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+- Faster: every data file a page needs now starts downloading at once, while the map engine starts, instead of one after another. India's map is ready in about half the time (in tests, 1.7 s instead of 3 s on a computer and 1.6 s instead of 4.6 s on a slow phone).
+- Faster country switch: the files for a country start downloading as soon as you point at it or tap it, the flight is shorter, and the new country zooms in as soon as its data is drawn instead of waiting for the whole background map. A switch now takes about 3.5 s instead of 6 s in tests, less on a real phone or computer.
+
 ## 1.2.2
 - China: 31 provinces, coloured by people per licensed pharmacy and the share aged 65 and over. Population and ages from the National Bureau of Statistics (Census 2020); pharmacy counts from the National Medical Products Administration (683,666 licensed pharmacies at the end of 2024). No pharmacy dots, since OpenStreetMap barely covers China. Drawn to India's official border. Hong Kong, Macao and Taiwan are not in these national tables.
 - The data build can now use an official pharmacy count by region where there are no reliable map locations.

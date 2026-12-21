@@ -102,3 +102,6 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 ## Version 1.2.2
 - Added `drishti/pipeline/seeds/world/cn.csv` (China: population, ages and pharmacy counts by province)
 - Changed `drishti/pipeline/world.py` (official pharmacy counts where there are no map dots), `src/catalog.json` (China), `src/world.js` (counts-only view and credits), `public/basemap/world-countries.json` (China outline on the globe), `tests/test_world.py`, `public/llms.txt`, `package.json`, CHANGELOG, DATA_SOURCES
+
+## Version 1.2.3
+- Changed `drishti/src/data.js` (shared downloads and a preload that starts them all at once), `src/main.js`, `src/countries.js` (prefetch on hover or tap, shorter flight, quicker arrival), `src/layers/basemap.js`, `src/map.js` (shorter zoom), `src/style.css` (shorter fades), `package.json`, CHANGELOG

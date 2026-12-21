@@ -53,7 +53,7 @@ export function framePadding() {
 }
 
 export function fitTo(map, bounds, animate = true) {
-  map.fitBounds(bounds, { padding: framePadding(), duration: animate ? 1400 : 0, maxZoom: 9, essential: true });
+  map.fitBounds(bounds, { padding: framePadding(), duration: animate ? 750 : 0, maxZoom: 9, essential: true });
 }
 
 export function resetView(map, animate = true) {
