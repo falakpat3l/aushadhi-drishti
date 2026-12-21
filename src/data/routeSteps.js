@@ -1,17 +1,19 @@
 /**
  * @module routeSteps
- * @description Turn-by-turn steps from an OSRM route, in plain English.
+ * @description Turn-by-turn steps in OSRM's vocabulary, in plain English.
  *
- * OSRM (the FOSSGIS servers behind `/api/route`) returns each step as a
- * maneuver `type` + `modifier` (+ roundabout `exit`) and the road name; it
- * does not phrase instructions. This module does, with the same vocabulary
- * OSRM's own text-instructions package uses so a reader of either feels at
- * home. Pure: used by the Vite proxy and node:test.
+ * A step is a maneuver `type` + `modifier` (+ roundabout `exit`) and the road
+ * name. OSRM gives steps in this shape, and valhallaRoute.js reads Valhalla's
+ * maneuvers (the FOSSGIS server behind `/api/route`) into it; neither words
+ * them. This module does, with the vocabulary OSRM's own text-instructions
+ * package uses, so a reader of either feels at home. Pure: used by the Vite proxy and node:test.
  *
  * OSRM maneuver types handled: depart, arrive, turn, new name, continue,
  * end of road, fork, merge, on ramp, off ramp, roundabout, rotary,
  * roundabout turn, exit roundabout, exit rotary, notification, use lane.
  */
+
+import { formatDistanceText } from './distanceFormat.js';
 
 /** Cap on steps returned for one route — a 2,500 km drive rarely needs more. */
 export const ROUTE_STEPS_MAX = 200;
@@ -216,11 +218,7 @@ export function normalizeOsrmSteps(route) {
  * @returns {string}
  */
 export function formatRouteDistance(meters) {
-  if (!Number.isFinite(meters) || meters < 0) return '';
-  if (meters < 100) return `${Math.round(meters)} m`;
-  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
-  const km = meters / 1000;
-  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+  return formatDistanceText(meters, { metreStep: 10, exactBelowM: 100 }) ?? '';
 }
 
 /**

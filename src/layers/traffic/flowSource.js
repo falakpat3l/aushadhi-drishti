@@ -11,6 +11,26 @@ const FLOW_TILE_PATH = (z, x, y) => `/api/tomtom/flow/${z}/${x}/${y}.pbf`;
  * (STALE-BUDGET once the daily budget is spent, STALE-ERROR when TomTom
  * fails), and when the proxy fetched it.
  */
+/**
+ * The machine-readable reason a failed tile carries: `code` (hosted usage,
+ * e.g. USAGE_LIMIT_REACHED or RATE_LIMITED) or the local proxy's `error`
+ * (`no_key`, `budget`). Only short identifiers are kept; prose is ignored.
+ */
+async function failureCode(response) {
+  if (!/json/i.test(response.headers?.get?.('content-type') || '')) return null;
+  try {
+    const text = await response.text();
+    if (text.length > 4096) return null;
+    const body = JSON.parse(text);
+    const code = body?.code ?? body?.error;
+    return typeof code === 'string' && /^[A-Za-z_]{1,40}$/.test(code)
+      ? code
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function tileFreshness(response) {
   const status = response.headers?.get?.('x-tomtom-cache') || '';
   const fetchedAt = Number(response.headers?.get?.('x-tomtom-fetched-at'));
@@ -18,6 +38,19 @@ function tileFreshness(response) {
     stale: status.startsWith('STALE'),
     fetchedAt: fetchedAt > 0 ? fetchedAt : null,
   };
+}
+
+/**
+ * Clip a flow line to a box. Every piece keeps its uncut line as `line`, so
+ * pieces of one line that doubles back are never paired with each other.
+ */
+function clipFlowSegment(segment, bbox) {
+  const line = segment.line || segment;
+  return clipTileLine(segment.coords, bbox).map((coords) => ({
+    ...segment,
+    coords,
+    line,
+  }));
 }
 
 /** Own one bounded decoded flow cache; every request still passes the server tile budget. */
@@ -41,18 +74,32 @@ export function createFlowTileSource({
       entry?.release();
       const segments = decodeFlowTile(bytes, z, x, y, { strict: true })
         .filter(isDrivableFlowSegment)
-        .flatMap((segment) =>
-          clipTileLine(segment.coords, tileToBBox(z, x, y)).map((coords) => ({
-            ...segment,
-            coords,
-          })),
-        );
+        .flatMap((segment) => {
+          const stamped =
+            mark && (mark.fetchedAt != null || mark.stale === true)
+              ? {
+                  ...segment,
+                  fetchedAt: mark.fetchedAt ?? null,
+                  stale: mark.stale === true,
+                }
+              : segment;
+          return clipFlowSegment(stamped, tileToBBox(z, x, y));
+        });
       if (mark) freshness.set(segments, mark);
       return segments;
     },
     fetchImpl: async (url, init) => {
       const response = await fetchImpl(url, init);
-      if (response.ok && !init.signal.aborted) {
+      if (!response.ok) {
+        const code = await failureCode(response);
+        await response.body?.cancel().catch(() => {});
+        throw Object.assign(
+          // Classified for display by deriveTrafficFlowError.
+          new Error(`TomTom flow unavailable (HTTP ${response.status})`),
+          { status: response.status, code },
+        );
+      }
+      if (!init.signal.aborted) {
         const path = String(url);
         const entry = {
           mark: tileFreshness(response),
@@ -70,7 +117,7 @@ export function createFlowTileSource({
       return response;
     },
     ttlMs: 120_000,
-    maxTiles: 16,
+    maxTiles: 24,
   });
   let partial = false;
   /**
@@ -78,21 +125,21 @@ export function createFlowTileSource({
    * for this request, whether any came from the proxy's stale cache, and when
    * the oldest tile was fetched.
    */
-  async function fetchFlowDetail(bounds, { signal, zoom = 12 } = {}) {
+  async function fetchFlowDetail(
+    bounds,
+    { signal, zoom = 12, tiles: selection } = {},
+  ) {
     const result = await tiles.fetchBounds(bounds, {
       zoom,
       signal,
-      tiles: bounds.coverage?.coarse,
+      tiles: bounds.coverage?.coarse ?? selection,
     });
     partial = result.partial;
     const segments = bounds.coverage
       ? result.tiles.flat()
-      : result.tiles.flat().flatMap((segment) =>
-          clipTileLine(segment.coords, bounds).map((coords) => ({
-            ...segment,
-            coords,
-          })),
-        );
+      : result.tiles
+          .flat()
+          .flatMap((segment) => clipFlowSegment(segment, bounds));
     const marks = result.tiles.map((tile) => freshness.get(tile) || {});
     const times = marks
       .map((mark) => mark.fetchedAt)
