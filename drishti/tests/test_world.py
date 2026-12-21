@@ -1,8 +1,6 @@
 """Offline tests for the standard countries in pipeline/world.py (no network)."""
-import json
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 
@@ -19,25 +17,30 @@ class StandardCountries(unittest.TestCase):
             for key in ("iso2", "iso3", "bbox", "unit", "osm", "center"):
                 self.assertIn(key, c, f"{c['name']} needs {key}")
 
-    def test_wikidata_latest_or_preferred(self):
-        rank = "http://wikiba.se/ontology#{}Rank"
-        rows = [
-            {"item": {"value": "http://www.wikidata.org/entity/Q1"}, "pop": {"value": "100"}, "rank": {"value": rank.format("Normal")}, "date": {"value": "2011-01-01T00:00:00Z"}},
-            {"item": {"value": "http://www.wikidata.org/entity/Q1"}, "pop": {"value": "150"}, "rank": {"value": rank.format("Normal")}, "date": {"value": "2021-01-01T00:00:00Z"}},
-            {"item": {"value": "http://www.wikidata.org/entity/Q2"}, "pop": {"value": "500"}, "rank": {"value": rank.format("Preferred")}},
-            {"item": {"value": "http://www.wikidata.org/entity/Q2"}, "pop": {"value": "900"}, "rank": {"value": rank.format("Normal")}, "date": {"value": "2024-01-01T00:00:00Z"}},
-        ]
+    def test_official_tables(self):
+        """Every standard country with a population table names its source and
+        has a number for each row; the UK table covers its 12 areas."""
+        for c in world.STANDARD:
+            pops, source = world.official_population(c["code"])
+            if pops is None:
+                continue
+            self.assertTrue(source, f"{c['name']}: the table's first line must name its source")
+            self.assertTrue(all(v["people"] > 0 for v in pops.values()), c["name"])
+        gb, _ = world.official_population("gb")
+        self.assertEqual(set(gb), set(world.GB_AREAS.values()))
+
+    def test_table_reading(self):
         with tempfile.TemporaryDirectory() as d:
-            f = Path(d) / "wd.json"
-            f.write_text(json.dumps({"results": {"bindings": rows}}))
-            real = world.download
-            world.download = lambda *a, **k: f
+            (Path(d) / "world").mkdir()
+            (Path(d) / "world" / "xx.csv").write_text("# Office of Numbers, census 2020\nid,name,people,year\nXX-1,One,100,2020\n")
+            real = world.SEEDS
+            world.SEEDS = Path(d)
             try:
-                got = world.wikidata_population(["Q1", "Q2"], "xx", types.SimpleNamespace(refresh=False, offline=False))
+                got, source = world.official_population("xx")
             finally:
-                world.download = real
-        self.assertEqual(got["Q1"], {"people": 150, "people_year": "2021"})
-        self.assertEqual(got["Q2"]["people"], 500)
+                world.SEEDS = real
+        self.assertEqual(source, "Office of Numbers, census 2020")
+        self.assertEqual(got["XX-1"], {"name": "One", "people": 100, "people_year": "2020"})
 
 
 if __name__ == "__main__":

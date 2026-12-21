@@ -94,3 +94,7 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 - Added `drishti/src/catalog.json` (every country the map covers), `drishti/tests/test_world.py`
 - Changed `drishti/pipeline/world.py` (standard countries: Natural Earth regions, Wikidata population, Geofabrik pharmacies), `pipeline/hops.py` and its output `public/basemap/world-countries.json`, `src/countries.js` (country search instead of tabs), `src/world.js`, `src/main.js`, `src/ask.js`, `src/style.css`, `tests/phase_checks.py`, `package.json`, `package-lock.json`, README, DATA_SOURCES, CHANGELOG, `public/llms.txt`, `docs/HOW_THE_CODE_WORKS.md`
 - Added `.github/workflows/drishti-osm.yml` (weekly OpenStreetMap job for the standard countries); changed `.github/workflows/drishti-pages.yml` (reads its cache, rebuilds after it, shows progress)
+
+## Version 1.2.1
+- Added `drishti/pipeline/seeds/world/` population tables for 13 countries (`bd`, `lk`, `np`, `sa`, `qa`, `kw`, `om`, `bh`, `my`, `jp`, `gb`, `us`, `ca` `.csv`) and current regions for 4 (`bd`, `np`, `qa`, `bh` `_regions.geojson`, from geoBoundaries)
+- Changed `drishti/pipeline/world.py` (official population tables instead of Wikidata; UK by region; no-ages scoring), `pipeline/fetch.py` (IPv4 first), `src/world.js` (credits the office), `src/catalog.json` (units), `tests/test_world.py`, `.github/workflows/drishti-osm.yml` (reachability check), `package.json`, README, DATA_SOURCES, CHANGELOG

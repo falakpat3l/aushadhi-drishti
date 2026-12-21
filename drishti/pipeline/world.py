@@ -4,7 +4,10 @@ src/catalog.json (kind "standard") is built the same way:
 
 - regions: Natural Earth admin-1 (public domain), cut to the country's outline
   as the Government of India draws it (Natural Earth's India point of view)
-- people: each region's latest population on Wikidata (CC0)
+- people: the country's own statistics office (census or latest official
+  estimate by region), kept in pipeline/seeds/world/<code>.csv with its source
+- regions that changed after Natural Earth was drawn (Bangladesh, Nepal,
+  Qatar, Bahrain) come from geoBoundaries (CC BY 4.0), cut the same way
 - pharmacies: OpenStreetMap (ODbL), from Geofabrik extracts
 
 and scored on people per pharmacy alone (no ages by region in these sources).
@@ -75,7 +78,6 @@ status = {}
 CATALOG = json.loads((Path(__file__).resolve().parent.parent / "src" / "catalog.json").read_text())["countries"]
 STANDARD = [c for c in CATALOG if c.get("kind") == "standard"]
 GEOFABRIK = "https://download.geofabrik.de/{}-latest.osm.pbf"
-WIKIDATA = "https://query.wikidata.org/sparql"
 
 
 def note(key, ok, detail="", fetched=None):
@@ -385,26 +387,27 @@ def eu_groups(regions, shapes):
 
 # ---------- standard countries (catalog kind "standard") ----------
 
-def wikidata_population(qids, code, args):
-    """Latest population of each Wikidata item: the preferred statement if there
-    is one, else the one with the newest date."""
-    q = ("SELECT ?item ?pop ?date ?rank WHERE { VALUES ?item { " + " ".join(f"wd:{x}" for x in qids) + " } "
-         "?item p:P1082 ?st . ?st ps:P1082 ?pop ; wikibase:rank ?rank . OPTIONAL { ?st pq:P585 ?date } }")
-    url = f"{WIKIDATA}?{urllib.parse.urlencode({'query': q, 'format': 'json'})}"
-    path = download(url, name=f"wikidata_pop_{code}.json", refresh=args.refresh, offline=args.offline, min_gap=2.0,
-                    headers={"Accept": "application/sparql-results+json"}, timeout=120)
-    best = {}
-    for b in json.loads(path.read_text())["results"]["bindings"]:
-        qid = b["item"]["value"].rsplit("/", 1)[-1]
-        pref = b["rank"]["value"].endswith("PreferredRank")
-        key = (pref, b.get("date", {}).get("value", ""))
-        try:
-            pop = int(float(b["pop"]["value"]))
-        except ValueError:
-            continue
-        if qid not in best or key > best[qid][0]:
-            best[qid] = (key, pop, key[1][:4])
-    return {q: {"people": v[1], "people_year": v[2] or None} for q, v in best.items()}
+def official_population(code):
+    """Population by region from the country's own statistics office, kept as a
+    small table in pipeline/seeds/world/<code>.csv. The first line (starting with
+    #) names the office, the release and where it was read; the rest is
+    id,name,people,year. Official offices publish these once a year or after a
+    census, so the tables are updated by hand when a new release comes out."""
+    path = SEEDS / "world" / f"{code}.csv"
+    if not path.exists():
+        return None, None
+    lines = path.read_text(encoding="utf-8").splitlines()
+    source = lines[0].lstrip("# ").strip() if lines and lines[0].startswith("#") else ""
+    rows = csv.DictReader(l for l in lines if l and not l.startswith("#"))
+    return {r["id"].upper(): {"name": r["name"], "people": int(r["people"]), "people_year": r.get("year") or None} for r in rows}, source
+
+
+# England is split into its 9 regions, Scotland, Wales and Northern Ireland are
+# one area each, matching the ONS table; Natural Earth's council areas are merged.
+GB_AREAS = {"North East": "E12000001", "North West": "E12000002", "Yorkshire and the Humber": "E12000003",
+            "East Midlands": "E12000004", "West Midlands": "E12000005", "East": "E12000006",
+            "Greater London": "E12000007", "South East": "E12000008", "South West": "E12000009",
+            "Wales": "W92000004", "Scotland": "S92000003", "Northern Ireland": "N92000002"}
 
 
 OSM_STANDARD = CACHE / "osm-standard"  # kept between runs by its own cache (drishti-osm.yml)
@@ -448,42 +451,61 @@ def osm_from_geofabrik(paths, args):
 
 def build_standard(cfg, args):
     code = cfg["code"]
-    admin1 = json.loads(download(f"{NE}/ne_10m_admin_1_states_provinces.geojson", name="ne_10m_admin_1.geojson", offline=args.offline).read_text())
     countries = json.loads(download(f"{NE}/ne_10m_admin_0_countries_ind.geojson", name="ne_10m_countries_ind.geojson", offline=args.offline).read_text())
     own = unary_union([shape(f["geometry"]).buffer(0) for f in countries["features"] if f["properties"].get("ADM0_A3") == cfg["iso3"]])
     frame = box(*cfg["bbox"])  # leaves out far-off islands and territories
+    inside = own.intersection(frame)
+    pops, source = official_population(code)
+    pops = pops or {}
+    parts, names = {}, {}  # region id -> list of shapes, and a fallback name
+    custom = SEEDS / "world" / f"{code}_regions.geojson"
+    if custom.exists():
+        # the country changed its regions after Natural Earth was drawn (new
+        # provinces or divisions): current regions from geoBoundaries, still cut
+        # to the outline above
+        for f in json.loads(custom.read_text())["features"]:
+            parts.setdefault(f["properties"]["id"].upper(), []).append(shape(f["geometry"]).buffer(0))
+        shapes_from = "geoBoundaries"
+    else:
+        admin1 = json.loads(download(f"{NE}/ne_10m_admin_1_states_provinces.geojson", name="ne_10m_admin_1.geojson", offline=args.offline).read_text())
+        for f in admin1["features"]:
+            p = f["properties"]
+            if p.get("adm0_a3") != cfg["iso3"]:
+                continue
+            if code == "gb":
+                rid = GB_AREAS.get(p.get("region") if p.get("geonunit") == "England" else p.get("geonunit"))
+            else:
+                rid = (p.get("iso_3166_2") or "").upper()
+            if not rid or "~" in rid:
+                continue  # unnamed or disputed strips (the UAE's neutral zones)
+            parts.setdefault(rid, []).append(shape(f["geometry"]).buffer(0))
+            names.setdefault(rid, p.get("name_en") or p.get("name"))
+        shapes_from = "Natural Earth"
     regions = []
-    for f in admin1["features"]:
-        p = f["properties"]
-        if p.get("adm0_a3") != cfg["iso3"]:
-            continue
-        g = shape(f["geometry"]).buffer(0).intersection(own).intersection(frame)
+    for rid, geoms in parts.items():
+        g = unary_union(geoms).intersection(inside)
         if g.is_empty or g.area < 1e-6:
             continue
-        rid = (p.get("iso_3166_2") or p.get("name") or "").lower().replace(" ", "-")
-        regions.append({"id": rid, "name": p.get("name_en") or p.get("name"), "kind": p.get("type_en"), "qid": p.get("wikidataid"), "geom": g})
+        r = {"id": rid.lower(), "name": names.get(rid) or rid, "geom": g, "people": 0}
+        if rid in pops:
+            r.update(pops[rid])
+        regions.append(r)
     if not regions:
-        raise ValueError("no regions in Natural Earth")
-    note(f"{code}_regions", True, f"{len(regions)} regions (Natural Earth)")
-    try:
-        pops = wikidata_population([r["qid"] for r in regions if r["qid"]], code, args)
-    except Exception as exc:
-        pops = {}
-        note(f"{code}_population", False, f"{type(exc).__name__}: no population in this build")
-    have = 0
-    for r in regions:
-        r.update(pops.get(r.pop("qid") or "", {"people": 0}))
-        have += 1 if r["people"] else 0
+        raise ValueError(f"no regions in {shapes_from}")
+    note(f"{code}_regions", True, f"{len(regions)} regions ({shapes_from})")
+    have = sum(1 for r in regions if r["people"])
     if pops:
         years = sorted({r.get("people_year") for r in regions if r.get("people_year")})
-        note(f"{code}_population", have >= 0.8 * len(regions), f"{have} of {len(regions)} regions have a population on Wikidata" + (f" ({years[0]} to {years[-1]})" if years else ""))
+        note(f"{code}_population", have == len(regions), f"{have} of {len(regions)} regions" + (f" ({years[0]}" + (f" to {years[-1]}" if years[-1] != years[0] else "") + ")" if years else "") + f". {source}")
+    else:
+        note(f"{code}_population", False, "no official table by region yet")
     points, ok, failed = osm_from_geofabrik(cfg["osm"], args)
-    inside = own.intersection(frame)
     points = [pt for pt in points if inside.contains(Point(pt[0], pt[1]))]
     if ok:
         note(f"{code}_osm", True, f"{len(points)} pharmacies (Geofabrik: {', '.join(ok)})" + (f"; missing {', '.join(failed)}" if failed else ""))
     else:
         note(f"{code}_osm", False, "no OpenStreetMap data in this build")
+    cfg["_credit"] = source
     return regions, points, "Pharmacies in OpenStreetMap (via Geofabrik)"
 
 
@@ -499,7 +521,7 @@ def add_measures(regions, points):
             r["pharmacies"] += 1
     for r in regions:
         n, ph, old = r.get("people", 0), r["pharmacies"], r.get("aged_65_plus", 0)
-        r["share_65"] = round(old / n * 100, 1) if n else None
+        r["share_65"] = round(old / n * 100, 1) if n and "aged_65_plus" in r else None  # no ages: left out of the score
         r["per_10k"] = round(ph / n * 1e4, 2) if n and points else None
         r["people_per_pharmacy"] = round(n / ph) if n and ph else None
         if not points and r.get("people_per_pharmacist"):
@@ -569,7 +591,7 @@ def write(code, cfg, regions, points, point_label, base, groups=None, weights=No
         "people": sum(r.get("people", 0) for r in regions), "pharmacies": len(points),
         "per_pharmacist": not points,  # Europe: the figure is people per pharmacist, by country
         "groups": bool(groups),        # Europe: countries act like India's states
-        "weights": weights or WEIGHTS, "ages": any(r.get("share_65") is not None for r in regions), "sources": {k: v for k, v in status.items() if k.startswith(code)},
+        "weights": weights or WEIGHTS, "credit": cfg.get("_credit") or None, "ages": any(r.get("share_65") is not None for r in regions), "sources": {k: v for k, v in status.items() if k.startswith(code)},
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=1))
 

@@ -35,7 +35,7 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 | 7 | All of India, the official map of India, OpenStreetMap data from Geofabrik, state picker | Done |
 | 9 | Other countries: Singapore, New Zealand, Australia and Europe (country switch; access score from people per pharmacy or pharmacist and share aged 65+) | Done |
 | 10 | Ideas from the latest God's Eye View: search, share links, Nearby, Draw an area, Inspect view, and AI agent access (`llms.txt` and an [MCP server](mcp/README.md)) | Done |
-| 11 | 14 more countries (South Asia, the Gulf, Malaysia, Japan, the UK, the US, Canada) and a country search | Done |
+| 11 | 14 more countries (South Asia, the Gulf, Malaysia, Japan, the UK, the US, Canada) and a country search; population from each country's own statistics office (1.2.1) | Done |
 
 ## Folder map
 

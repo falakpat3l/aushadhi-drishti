@@ -38,6 +38,7 @@ export async function startWorld(map, ui, code) {
   const groups = meta.groups ? await loadJSON(base + 'groups.geojson') : null;
   // Europe has pharmacists per country instead of pharmacy locations.
   const ages = meta.ages !== false; // standard countries have no ages by region
+  standardCredit = meta.credit || '';
   const measures = (meta.per_pharmacist
     ? MEASURES.filter((m) => m.id !== 'per_10k').map((m) => (m.id === 'people_per_pharmacy' ? { ...m, label: 'People per pharmacist (country figure)', title: 'How many people share one pharmacist?', sub: 'Country figure, Eurostat' } : m))
     : MEASURES).filter((m) => ages || m.id !== 'share_65');
@@ -241,9 +242,12 @@ const SOURCES = {
   au: ['Sources: ABS estimated resident population, OpenStreetMap, Natural Earth', 'Population: Australian Bureau of Statistics (CC BY 4.0); pharmacies © OpenStreetMap contributors (ODbL); states: Natural Earth'],
   eu: ['Sources: Eurostat population 2025 and pharmacists by country, GISCO NUTS 2024', 'Population and pharmacists: Eurostat; regions © EuroGeographics for the administrative boundaries'],
 };
-const STANDARD_SOURCES = ['Sources: Wikidata population, OpenStreetMap pharmacies, Natural Earth regions', 'Population: Wikidata (CC0); pharmacies © OpenStreetMap contributors (ODbL), via Geofabrik; regions: Natural Earth'];
-const sourceLine = (code) => (SOURCES[code] || STANDARD_SOURCES)[0];
-const creditLine = (code) => (SOURCES[code] || STANDARD_SOURCES)[1];
+// Other countries: population from the country's own statistics office (named
+// in meta.credit by the data build), pharmacies from OpenStreetMap.
+const STANDARD_SOURCES = ['Sources: official population by region, OpenStreetMap pharmacies, Natural Earth and geoBoundaries regions', 'Pharmacies © OpenStreetMap contributors (ODbL), via Geofabrik; regions: Natural Earth, geoBoundaries (CC BY 4.0)'];
+let standardCredit = '';
+const sourceLine = (code) => (SOURCES[code] ? SOURCES[code][0] : standardCredit ? `Population: ${standardCredit.split(/[,(]/)[0].trim()}; pharmacies: OpenStreetMap` : STANDARD_SOURCES[0]);
+const creditLine = (code) => (SOURCES[code] ? SOURCES[code][1] : `${standardCredit ? `Population: ${standardCredit}. ` : ''}${STANDARD_SOURCES[1]}`);
 
 function bboxOf(geom) {
   let w = 180, s = 90, e = -180, n = -90;

@@ -1,0 +1,15 @@
+# Statistics Canada, table 17-10-0009-01 Population estimates, quarterly (October 1, 2026), read through the StatCan Web Data Service (www150.statcan.gc.ca/t1/wds)
+id,name,people,year
+CA-NL,Newfoundland and Labrador,553156,2026
+CA-PE,Prince Edward Island,183586,2026
+CA-NS,Nova Scotia,1105798,2026
+CA-NB,New Brunswick,886694,2026
+CA-QC,Quebec,9071046,2026
+CA-ON,Ontario,16283081,2026
+CA-MB,Manitoba,1519968,2026
+CA-SK,Saskatchewan,1281014,2026
+CA-AB,Alberta,5117816,2026
+CA-BC,British Columbia,5717969,2026
+CA-YT,Yukon,50602,2026
+CA-NT,Northwest Territories,45973,2026
+CA-NU,Nunavut,43233,2026

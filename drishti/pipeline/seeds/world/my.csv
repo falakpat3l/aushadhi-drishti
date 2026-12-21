@@ -1,0 +1,18 @@
+# Department of Statistics Malaysia (DOSM), population by state, 2023, dataset population_state on the official open data portal (api.data.gov.my); published in thousands, so figures are rounded to the nearest hundred
+id,name,people,year
+MY-01,Johor,4100900,2023
+MY-02,Kedah,2187500,2023
+MY-03,Kelantan,1857600,2023
+MY-04,Melaka,1027500,2023
+MY-05,Negeri Sembilan,1224300,2023
+MY-06,Pahang,1642700,2023
+MY-07,Pulau Pinang,1771600,2023
+MY-08,Perak,2540400,2023
+MY-09,Perlis,292700,2023
+MY-10,Selangor,7205300,2023
+MY-11,Terengganu,1209400,2023
+MY-12,Sabah,3592800,2023
+MY-13,Sarawak,2509500,2023
+MY-14,Kuala Lumpur,1998600,2023
+MY-15,Labuan,99500,2023
+MY-16,Putrajaya,119200,2023

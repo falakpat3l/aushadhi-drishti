@@ -37,6 +37,11 @@ jobs:
           path: drishti/pipeline/.cache/osm-standard
           key: drishti-osm-${{ github.run_id }}
           restore-keys: drishti-osm-
+      - name: Check the runner can reach Geofabrik
+        run: |
+          getent ahosts download.geofabrik.de | head -n 4 || true
+          curl -4 -sSI --max-time 30 https://download.geofabrik.de/robots.txt | head -n 1 || echo "IPv4: no answer"
+          curl -6 -sSI --max-time 15 https://download.geofabrik.de/robots.txt | head -n 1 || echo "IPv6: no answer"
       - name: Download and read the extracts
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q osmium-tool

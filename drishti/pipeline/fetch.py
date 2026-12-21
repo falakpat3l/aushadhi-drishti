@@ -9,6 +9,7 @@
   the weekly refresh.
 """
 import hashlib
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -17,6 +18,18 @@ import urllib.robotparser
 from pathlib import Path
 
 from config import CACHE, USER_AGENT
+
+# Try IPv4 addresses first. GitHub's runners have no IPv6 route, and a site that
+# answers DNS with its IPv6 address first can then fail with "Network is
+# unreachable" (this is what stopped the first Geofabrik downloads).
+_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_first(*args, **kwargs):
+    return sorted(_getaddrinfo(*args, **kwargs), key=lambda a: a[0] != socket.AF_INET)
+
+
+socket.getaddrinfo = _ipv4_first
 
 TRIES = 3
 RETRY_WAIT = 20  # seconds; doubles after each failed try

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+- Population for the new countries now comes from each country's own statistics office, not Wikidata (whose query service does not allow automated fetches in its robots.txt, so 1.2.0 could not read it): US Census Bureau (2025), Statistics Canada (October 2026), Statistics Bureau of Japan (Census 2020), UK Office for National Statistics (mid-2025, England's 9 regions plus Scotland, Wales and Northern Ireland), Department of Statistics Malaysia (2023), Sri Lanka Department of Census and Statistics (Census 2024), Nepal National Statistics Office (Census 2021), Bangladesh Bureau of Statistics (Census 2022), Saudi GASTAT (Census 2022), Qatar PSA (Census 2020), Kuwait CSB and PACI (Census 2021), Oman NCSI (2023) and Bahrain iGA (Census 2020). Each table sits in `pipeline/seeds/world/` with its source on the first line, and the map credits it. Every table was checked against the country's published national total.
+- Bangladesh, Nepal, Qatar and Bahrain use their current regions (8 divisions, 7 provinces, 8 municipalities, 4 governorates) from geoBoundaries, since Natural Earth still has the older ones.
+- The United Arab Emirates stays as coming soon: no official population by emirate is published for all seven.
+- The OpenStreetMap downloads now try IPv4 first; the first weekly run failed with "Network is unreachable" on every Geofabrik file. The job also checks it can reach Geofabrik before starting.
+- A country with no ages by region is scored on people per pharmacy alone (1.2.0 could count a blank share aged 65 and over).
+
 ## 1.2.0
 - 14 more countries, built the same way each week: Bangladesh, Sri Lanka, Nepal, the United Arab Emirates, Saudi Arabia, Qatar, Kuwait, Oman, Bahrain, Malaysia, Japan, the United Kingdom, the United States and Canada. Regions from Natural Earth (cut to India's official view of borders), population from Wikidata, pharmacies from OpenStreetMap (Geofabrik). Scored on people per pharmacy. A country whose population cannot be read that week is listed as coming soon instead of shown half empty.
 - A country search replaces the country tabs: type a name ("sri", "uae", "uk"), pick from the list grouped by region, or tap India or a recent country under the box. The box at the top of the page also opens a country by name.

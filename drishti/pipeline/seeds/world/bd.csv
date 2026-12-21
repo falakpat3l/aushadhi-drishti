@@ -1,0 +1,10 @@
+# Bangladesh Bureau of Statistics (BBS), Population and Housing Census 2022, National Report Volume I (November 2023), adjusted population by division, as released through the state news agency BSS. National adjusted total 169,828,911 (the divisions as printed add up to one more, from rounding)
+id,name,people,year
+BD-A,Barishal,9325818,2022
+BD-B,Chattogram,34178581,2022
+BD-C,Dhaka,45643915,2022
+BD-D,Khulna,17813957,2022
+BD-E,Rajshahi,20794023,2022
+BD-F,Rangpur,18020073,2022
+BD-G,Sylhet,11415021,2022
+BD-H,Mymensingh,12637524,2022
