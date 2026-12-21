@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- 14 more countries, built the same way each week: Bangladesh, Sri Lanka, Nepal, the United Arab Emirates, Saudi Arabia, Qatar, Kuwait, Oman, Bahrain, Malaysia, Japan, the United Kingdom, the United States and Canada. Regions from Natural Earth (cut to India's official view of borders), population from Wikidata, pharmacies from OpenStreetMap (Geofabrik). Scored on people per pharmacy. A country whose population cannot be read that week is listed as coming soon instead of shown half empty.
+- A country search replaces the country tabs: type a name ("sri", "uae", "uk"), pick from the list grouped by region, or tap India or a recent country under the box. The box at the top of the page also opens a country by name.
+- All countries live in one list, `src/catalog.json`, shared by the map and the data build; the clickable outlines on the globe cover the new countries.
+
 ## 1.1.0
 Ideas from the latest God's Eye View, made for the pharmacy map:
 - Search: the box at the top now also takes a pincode, a district or state name, or coordinates ("21.70, 72.99" or a geo: link) and flies there. No geocoder and no key; questions still go to Ask the map.

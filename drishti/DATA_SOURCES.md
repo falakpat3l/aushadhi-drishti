@@ -20,7 +20,7 @@ Every source used by aushadhi-drishti is listed here.
 | Brand to generic mapping | https://github.com/falakpat3l/anukalpa (`docs/data/IN.json`) | India list: C-DAC / NRCeS Drug Information Service Bundle, CC BY 4.0, plus brands.csv by Falak Patel | About 93,000 Indian brands | When anukalpa is rebuilt | Downloaded weekly from GitHub; copied to the site for the medicine search | Phase 4 |
 | India's outline (background map) | Survey of India boundary, via https://github.com/datameet/maps and india-geodata (`data/survey-of-india/india-boundary`) | CC BY 4.0 | India as the Government of India shows it | 2024 | `pipeline/basemap.py`, output committed in `public/basemap/` | Phase 7 |
 | Neighbouring countries, city names | Natural Earth, India point of view (`ne_10m_admin_0_countries_ind`, `ne_50m_populated_places_simple`), via https://github.com/nvkelso/natural-earth-vector | Public domain | Region around India; India's Survey of India outline is cut out of every neighbour | v5.1 | `pipeline/basemap.py` | Phase 7 |
-| Map engine: MapLibre GL JS 4.7 | https://maplibre.org | BSD-3-Clause. No API key | n/a | n/a | npm package | Phase 8 (CesiumJS before) |
+| Map engine: MapLibre GL JS 6 | https://maplibre.org | BSD-3-Clause. No API key | n/a | n/a | npm package | Phase 8 (CesiumJS before) |
 | Map label font: Noto Sans (Regular, Medium, Italic glyphs) | https://github.com/protomaps/basemaps-assets | SIL Open Font License | Latin letters | n/a | Copied into `public/fonts/` | Phase 8 |
 | Fonts: Inter, JetBrains Mono | https://fonts.google.com | SIL Open Font License | n/a | n/a | Loaded by the visitor's browser | Phase 1 |
 | Map code base | https://github.com/bilawalsidhu/gods-eye-view | MIT (code only). Its bundled data is not used by this app | n/a | n/a | GitHub fork; original files kept unchanged outside `drishti/` | Phase 1 |
@@ -41,6 +41,16 @@ Every source used by aushadhi-drishti is listed here.
 | Europe regions (NUTS 2, 2024) | https://gisco-services.ec.europa.eu/distribution/v2/nuts/ | Free reuse with credit: "© EuroGeographics for the administrative boundaries" | EU, EFTA and candidate countries (mainland and islands; overseas regions left out) | GeoJSON, weekly |
 | Europe population and people aged 65+ by NUTS 2 | Eurostat `demo_r_pjanaggr3` | Eurostat reuse policy (free, with credit) | 1 January, latest year | SDMX-CSV, weekly |
 | Europe pharmacists | Eurostat `hlth_rs_prs1` (inhabitants per pharmacist, practising where available) | Eurostat reuse policy | By country only | SDMX-CSV, weekly |
+
+## Other countries (Phase 11, the "standard" countries in `src/catalog.json`)
+
+Bangladesh, Sri Lanka, Nepal, United Arab Emirates, Saudi Arabia, Qatar, Kuwait, Oman, Bahrain, Malaysia, Japan, United Kingdom, United States (48 states and DC) and Canada.
+
+| Source | URL | Licence / terms | Coverage | How fetched |
+|---|---|---|---|---|
+| Regions | Natural Earth admin-1 (`ne_10m_admin_1_states_provinces`), via https://github.com/nvkelso/natural-earth-vector | Public domain | First-level regions; each is cut to the country's outline in Natural Earth's India point of view, so no region crosses India's official border | GitHub |
+| Population by region | Wikidata Query Service, https://query.wikidata.org (population, P1082, of each region's Wikidata item named by Natural Earth) | CC0 | Latest value on Wikidata (the preferred statement, else the newest date); the year is shown with each region | One query per country, weekly. A country with no population for most regions is listed as coming soon |
+| Pharmacies | Geofabrik extracts of OpenStreetMap, https://download.geofabrik.de (the Gulf states share one extract; the US uses its five regional extracts) | ODbL 1.0 | Volunteer mapped, a floor | Monday refresh, osmium; positions only |
 
 ## Planned
 

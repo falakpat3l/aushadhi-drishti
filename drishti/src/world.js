@@ -1,4 +1,4 @@
-// Countries outside India (Singapore, New Zealand). A lighter view than
+// Countries outside India (see src/catalog.json). A lighter view than
 // India's: regions coloured by one measure, pharmacy dots, a ranking and a
 // details table. Data comes from pipeline/world.py (public/data/world/<code>/).
 import { loadJSON } from './data.js';
@@ -20,6 +20,10 @@ const MEASURES = [
 ];
 
 // Coming soon, per country: what is not on the map yet and why.
+const STANDARD_SOON = [
+  ['Ages by region', 'the open sources here give population by region but not by age, so the score uses people per pharmacy alone'],
+  ['Official pharmacy register', 'pharmacies come from OpenStreetMap, which misses some, so counts are a floor'],
+];
 const SOON = {
   sg: [['Clinic and hospital pharmacies', 'the open list covers retail pharmacies only'], ['GP clinics and polyclinics', 'to be added from the MOH directory']],
   au: [['Smaller areas (SA4 regions)', 'state level for now; ABS regions to be added'], ['Official pharmacy counts', 'PBS-approved pharmacy numbers by state to be added']],
@@ -33,9 +37,11 @@ export async function startWorld(map, ui, code) {
   // Europe: countries act like India's states (pick one to see its regions).
   const groups = meta.groups ? await loadJSON(base + 'groups.geojson') : null;
   // Europe has pharmacists per country instead of pharmacy locations.
-  const measures = meta.per_pharmacist
+  const ages = meta.ages !== false; // standard countries have no ages by region
+  const measures = (meta.per_pharmacist
     ? MEASURES.filter((m) => m.id !== 'per_10k').map((m) => (m.id === 'people_per_pharmacy' ? { ...m, label: 'People per pharmacist (country figure)', title: 'How many people share one pharmacist?', sub: 'Country figure, Eurostat' } : m))
-    : MEASURES;
+    : MEASURES).filter((m) => ages || m.id !== 'share_65');
+  const weightsLine = Object.entries(meta.weights || {}).map(([k, w]) => `${{ people_per_pharmacy: meta.per_pharmacist ? 'people per pharmacist' : 'people per pharmacy', share_65: 'share aged 65 and over' }[k] || k} ${Math.round(w * 100)}%`).join(', ');
   let c = mapColors();
 
   // Background: the country, its neighbours, city names.
@@ -81,7 +87,7 @@ export async function startWorld(map, ui, code) {
     </div>
     <div id="ranking"></div>
     <p class="note">Data built ${esc(meta.built)}. ${esc(pts.label)}.</p>`;
-  document.getElementById('soon').innerHTML = (SOON[code] || []).map(([t, why]) => `<li><strong>${esc(t)}</strong><span>${esc(why)}</span></li>`).join('');
+  document.getElementById('soon').innerHTML = (SOON[code] || STANDARD_SOON).map(([t, why]) => `<li><strong>${esc(t)}</strong><span>${esc(why)}</span></li>`).join('');
   const sel = document.getElementById('w-metric');
   document.getElementById('w-dots-box').addEventListener('change', (e) => map.setLayoutProperty('w-dots', 'visibility', e.target.checked ? 'visible' : 'none'));
 
@@ -114,7 +120,7 @@ export async function startWorld(map, ui, code) {
     const where = showGroups ? 'Countries' : area ? `Regions of ${byGroupCode(area)?.name || area}` : 'Places';
     document.getElementById('ranking').innerHTML = `<p class="note"><strong>${esc(where)} where one more pharmacy would help most</strong></p>
       <ol class="results">${top.map(([id, p]) => `<li><button type="button" data-${showGroups ? 'gid' : 'id'}="${id}">${esc(p.name)}</button> ${n0(p.access_score)}</li>`).join('')}</ol>
-      <p class="note">Access score: people per ${meta.per_pharmacist ? 'pharmacist' : 'pharmacy'} 60%, share aged 65 and over 40%.</p>`;
+      <p class="note">Access score: ${esc(weightsLine)}.</p>`;
   }
   function byGroupCode(codeId) {
     return [...byGroup.values()].find((g) => g.id === codeId);
@@ -152,7 +158,8 @@ export async function startWorld(map, ui, code) {
     const rows = [
       ['Access score (0 to 100)', p.access_score == null ? 'n/a' : `${n0(p.access_score)} (rank ${p.access_rank} of ${byId.size})`],
       ['People', n0(p.people)],
-      ['Aged 65 and over', p.share_65 == null ? 'n/a' : `${n0(p.aged_65_plus)} (${p.share_65}%)`],
+      ...(ages ? [['Aged 65 and over', p.share_65 == null ? 'n/a' : `${n0(p.aged_65_plus)} (${p.share_65}%)`]] : []),
+      ...(p.people_year ? [['Population year', String(p.people_year)]] : []),
       ...(meta.per_pharmacist
         ? [['People per pharmacist (country)', n0(p.people_per_pharmacy)]]
         : [['Pharmacies on record', n0(p.pharmacies)], ['Pharmacies per 10,000 people', p.per_10k == null ? 'n/a' : p.per_10k.toFixed(2)], ['People per pharmacy', p.people_per_pharmacy == null && p.people && pts.rows.length ? 'no pharmacy on record' : n0(p.people_per_pharmacy)]]),
@@ -234,8 +241,9 @@ const SOURCES = {
   au: ['Sources: ABS estimated resident population, OpenStreetMap, Natural Earth', 'Population: Australian Bureau of Statistics (CC BY 4.0); pharmacies © OpenStreetMap contributors (ODbL); states: Natural Earth'],
   eu: ['Sources: Eurostat population 2025 and pharmacists by country, GISCO NUTS 2024', 'Population and pharmacists: Eurostat; regions © EuroGeographics for the administrative boundaries'],
 };
-const sourceLine = (code) => SOURCES[code][0];
-const creditLine = (code) => SOURCES[code][1];
+const STANDARD_SOURCES = ['Sources: Wikidata population, OpenStreetMap pharmacies, Natural Earth regions', 'Population: Wikidata (CC0); pharmacies © OpenStreetMap contributors (ODbL), via Geofabrik; regions: Natural Earth'];
+const sourceLine = (code) => (SOURCES[code] || STANDARD_SOURCES)[0];
+const creditLine = (code) => (SOURCES[code] || STANDARD_SOURCES)[1];
 
 function bboxOf(geom) {
   let w = 180, s = 90, e = -180, n = -90;

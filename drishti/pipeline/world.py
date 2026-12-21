@@ -1,4 +1,13 @@
-"""Countries outside India: Singapore and New Zealand (more can be added).
+"""Countries outside India. Singapore, New Zealand, Australia and Europe have
+their own builds with official numbers. Every other country in
+src/catalog.json (kind "standard") is built the same way:
+
+- regions: Natural Earth admin-1 (public domain), cut to the country's outline
+  as the Government of India draws it (Natural Earth's India point of view)
+- people: each region's latest population on Wikidata (CC0)
+- pharmacies: OpenStreetMap (ODbL), from Geofabrik extracts
+
+and scored on people per pharmacy alone (no ages by region in these sources).
 
     python3 pipeline/world.py            # use cached downloads where present
     python3 pipeline/world.py --refresh  # fetch again (weekly job)
@@ -17,6 +26,7 @@ basemap.json and meta.json.
 """
 import argparse
 import csv
+import urllib.parse
 import io
 import json
 import re
@@ -62,6 +72,10 @@ COUNTRIES = {
 }
 
 status = {}
+CATALOG = json.loads((Path(__file__).resolve().parent.parent / "src" / "catalog.json").read_text())["countries"]
+STANDARD = [c for c in CATALOG if c.get("kind") == "standard"]
+GEOFABRIK = "https://download.geofabrik.de/{}-latest.osm.pbf"
+WIKIDATA = "https://query.wikidata.org/sparql"
 
 
 def note(key, ok, detail="", fetched=None):
@@ -369,6 +383,100 @@ def eu_groups(regions, shapes):
     return out
 
 
+# ---------- standard countries (catalog kind "standard") ----------
+
+def wikidata_population(qids, code, args):
+    """Latest population of each Wikidata item: the preferred statement if there
+    is one, else the one with the newest date."""
+    q = ("SELECT ?item ?pop ?date ?rank WHERE { VALUES ?item { " + " ".join(f"wd:{x}" for x in qids) + " } "
+         "?item p:P1082 ?st . ?st ps:P1082 ?pop ; wikibase:rank ?rank . OPTIONAL { ?st pq:P585 ?date } }")
+    url = f"{WIKIDATA}?{urllib.parse.urlencode({'query': q, 'format': 'json'})}"
+    path = download(url, name=f"wikidata_pop_{code}.json", refresh=args.refresh, offline=args.offline, min_gap=2.0,
+                    headers={"Accept": "application/sparql-results+json"}, timeout=120)
+    best = {}
+    for b in json.loads(path.read_text())["results"]["bindings"]:
+        qid = b["item"]["value"].rsplit("/", 1)[-1]
+        pref = b["rank"]["value"].endswith("PreferredRank")
+        key = (pref, b.get("date", {}).get("value", ""))
+        try:
+            pop = int(float(b["pop"]["value"]))
+        except ValueError:
+            continue
+        if qid not in best or key > best[qid][0]:
+            best[qid] = (key, pop, key[1][:4])
+    return {q: {"people": v[1], "people_year": v[2] or None} for q, v in best.items()}
+
+
+def osm_from_geofabrik(paths, args):
+    """Pharmacies from one or more Geofabrik extracts. Each extract is read on
+    the weekly refresh (or when it has never been read) and kept as a last good
+    copy, so one extract serves several countries (the Gulf states share one)."""
+    rows, ok, failed = [], [], []
+    for gpath in paths:
+        key = gpath.replace("/", "_")
+        last = CACHE / f"osm_{key}_last_good.json"
+        items = None
+        if not args.offline and osm.osmium_ready() and (args.refresh or not last.exists()):
+            work = PIPELINE / ".osm-work"
+            try:
+                pbf = download(GEOFABRIK.format(gpath), name=f"{key}.osm.pbf", refresh=True, timeout=5400, folder=work)
+                items = [it for it in osm.extract(pbf, work) if it["kind"] == "pharmacy"]
+                last.write_text(json.dumps(items))
+            except Exception as exc:
+                print(f"[warn] {gpath}: {type(exc).__name__}: {exc}"[:200])
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+        if items is None and last.exists():
+            items = json.loads(last.read_text())
+        if items is None:
+            failed.append(gpath)
+            continue
+        ok.append(gpath)
+        rows += [[it["lon"], it["lat"], it["osm"]] for it in items]
+    return rows, ok, failed
+
+
+def build_standard(cfg, args):
+    code = cfg["code"]
+    admin1 = json.loads(download(f"{NE}/ne_10m_admin_1_states_provinces.geojson", name="ne_10m_admin_1.geojson", offline=args.offline).read_text())
+    countries = json.loads(download(f"{NE}/ne_10m_admin_0_countries_ind.geojson", name="ne_10m_countries_ind.geojson", offline=args.offline).read_text())
+    own = unary_union([shape(f["geometry"]).buffer(0) for f in countries["features"] if f["properties"].get("ADM0_A3") == cfg["iso3"]])
+    frame = box(*cfg["bbox"])  # leaves out far-off islands and territories
+    regions = []
+    for f in admin1["features"]:
+        p = f["properties"]
+        if p.get("adm0_a3") != cfg["iso3"]:
+            continue
+        g = shape(f["geometry"]).buffer(0).intersection(own).intersection(frame)
+        if g.is_empty or g.area < 1e-6:
+            continue
+        rid = (p.get("iso_3166_2") or p.get("name") or "").lower().replace(" ", "-")
+        regions.append({"id": rid, "name": p.get("name_en") or p.get("name"), "kind": p.get("type_en"), "qid": p.get("wikidataid"), "geom": g})
+    if not regions:
+        raise ValueError("no regions in Natural Earth")
+    note(f"{code}_regions", True, f"{len(regions)} regions (Natural Earth)")
+    try:
+        pops = wikidata_population([r["qid"] for r in regions if r["qid"]], code, args)
+    except Exception as exc:
+        pops = {}
+        note(f"{code}_population", False, f"{type(exc).__name__}: no population in this build")
+    have = 0
+    for r in regions:
+        r.update(pops.get(r.pop("qid") or "", {"people": 0}))
+        have += 1 if r["people"] else 0
+    if pops:
+        years = sorted({r.get("people_year") for r in regions if r.get("people_year")})
+        note(f"{code}_population", have >= 0.8 * len(regions), f"{have} of {len(regions)} regions have a population on Wikidata" + (f" ({years[0]} to {years[-1]})" if years else ""))
+    points, ok, failed = osm_from_geofabrik(cfg["osm"], args)
+    inside = own.intersection(frame)
+    points = [pt for pt in points if inside.contains(Point(pt[0], pt[1]))]
+    if ok:
+        note(f"{code}_osm", True, f"{len(points)} pharmacies (Geofabrik: {', '.join(ok)})" + (f"; missing {', '.join(failed)}" if failed else ""))
+    else:
+        note(f"{code}_osm", False, "no OpenStreetMap data in this build")
+    return regions, points, "Pharmacies in OpenStreetMap (via Geofabrik)"
+
+
 # ---------- shared ----------
 
 def add_measures(regions, points):
@@ -421,7 +529,7 @@ def basemap(cfg, args):
     return {"country": mapping(own) if own else None, "neighbours": near, "labels": labels}
 
 
-def write(code, cfg, regions, points, point_label, base, groups=None):
+def write(code, cfg, regions, points, point_label, base, groups=None, weights=None):
     out = OUT / "world" / code
     out.mkdir(parents=True, exist_ok=True)
     feats = []
@@ -451,7 +559,7 @@ def write(code, cfg, regions, points, point_label, base, groups=None):
         "people": sum(r.get("people", 0) for r in regions), "pharmacies": len(points),
         "per_pharmacist": not points,  # Europe: the figure is people per pharmacist, by country
         "groups": bool(groups),        # Europe: countries act like India's states
-        "weights": WEIGHTS, "sources": {k: v for k, v in status.items() if k.startswith(code)},
+        "weights": weights or WEIGHTS, "ages": any(r.get("share_65") is not None for r in regions), "sources": {k: v for k, v in status.items() if k.startswith(code)},
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=1))
 
@@ -462,8 +570,9 @@ def main():
     ap.add_argument("--offline", action="store_true")
     args = ap.parse_args()
     built = []
-    for code, fn in (("sg", build_sg), ("nz", build_nz), ("au", build_au), ("eu", build_eu)):
-        cfg = COUNTRIES[code]
+    jobs = [(code, COUNTRIES[code], fn) for code, fn in (("sg", build_sg), ("nz", build_nz), ("au", build_au), ("eu", build_eu))]
+    jobs += [(c["code"], c, lambda a, c=c: build_standard(c, a)) for c in STANDARD]
+    for code, cfg, fn in jobs:
         try:
             regions, points, label = fn(args)
             add_measures(regions, points)
@@ -477,7 +586,11 @@ def main():
                     note("eu_countries", False, f"{type(exc).__name__}: country shapes made from regions")
                 groups = eu_groups(regions, shapes)
                 note("eu_countries", True, f"{len(groups)} countries")
-            write(code, cfg, regions, points, label, basemap(cfg, args), groups)
+            if cfg.get("kind") == "standard" and sum(1 for r in regions if r.get("people")) < 0.5 * len(regions):
+                note(f"{code}_build", False, "population could not be read for most regions: listed as coming soon")
+                continue
+            ages = any(r.get("share_65") is not None for r in regions)
+            write(code, cfg, regions, points, label, basemap(cfg, args), groups, None if ages else {"people_per_pharmacy": 1.0})
             built.append({"code": code, "name": cfg["name"]})
         except Exception as exc:
             note(f"{code}_build", False, f"{type(exc).__name__}: {exc}"[:200])

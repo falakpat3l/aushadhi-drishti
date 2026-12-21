@@ -35,6 +35,7 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 | 7 | All of India, the official map of India, OpenStreetMap data from Geofabrik, state picker | Done |
 | 9 | Other countries: Singapore, New Zealand, Australia and Europe (country switch; access score from people per pharmacy or pharmacist and share aged 65+) | Done |
 | 10 | Ideas from the latest God's Eye View: search, share links, Nearby, Draw an area, Inspect view, and AI agent access (`llms.txt` and an [MCP server](mcp/README.md)) | Done |
+| 11 | 14 more countries (South Asia, the Gulf, Malaysia, Japan, the UK, the US, Canada) and a country search | Done |
 
 ## Folder map
 
@@ -44,6 +45,8 @@ drishti/
   src/                  map code (MapLibre GL, plain JavaScript)
     theme.js            light and dark mode
     world.js            the view for other countries
+    catalog.json        every country the map covers (shared with the data build)
+    countries.js        country search, flights between countries, clickable globe
     main.js             starts everything
     map.js              the map: no API keys, no street-map tiles
     ui.js               side panel and phone bottom sheet
@@ -59,7 +62,7 @@ drishti/
   mcp/                  MCP server so AI agents can query the data (see mcp/README.md)
   pipeline/             data build (Python): download, clean, place, write
     build.py            run this to make public/data/ (all of India)
-    world.py            run this to make public/data/world/ (Singapore, New Zealand, Australia, Europe)
+    world.py            run this to make public/data/world/ (every country in src/catalog.json)
     basemap.py          run this to remake the map of India (public/basemap/)
     hops.py             run this to remake the clickable country outlines (public/basemap/world-countries.json)
     config.py           states, URLs, map detail

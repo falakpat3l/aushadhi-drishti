@@ -293,3 +293,28 @@ body.tool-on .crumbs { display: none; }
   .tool-bar { top: 8px; font-size: 12px; gap: 6px; width: calc(100% - 16px); }
   .tool-bar span { flex-basis: 100%; text-align: center; }
 }
+
+/* Country search (replaces the country tabs) */
+.cpick { position: relative; margin: 18px 0 0; }
+.cpick .field-label { display: block; margin-bottom: 6px; }
+.cpick-box input {
+  width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); box-sizing: border-box;
+}
+.cpick-box input:focus { outline: 2px solid var(--link); outline-offset: -2px; }
+.cpick-list {
+  position: absolute; z-index: 5; left: 0; right: 0; top: 70px; max-height: 320px; overflow-y: auto; margin: 0; padding: 6px 0; list-style: none;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.cpick-list[hidden] { display: none; }
+.cpick-list li[role=option] { padding: 8px 14px; cursor: pointer; }
+.cpick-list li[aria-selected=true] { background: var(--hover); }
+.cpick-list li[aria-disabled=true] { color: var(--muted); cursor: default; }
+.cpick-list li.here { font-weight: 700; }
+.cpick-list small { font: 11px var(--mono); color: var(--muted); margin-left: 6px; }
+.cpick-group { padding: 10px 14px 4px; font: 11px var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.cpick-none { padding: 8px 14px; color: var(--muted); }
+.cpick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cpick-chips button {
+  height: 30px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg); cursor: pointer; font: 12px var(--mono);
+}
+.cpick-chips button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }

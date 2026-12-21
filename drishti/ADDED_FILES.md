@@ -90,3 +90,7 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 - Added `drishti/src/analysis.js` (geometry and numbers for the tools, shared with the MCP server), `drishti/src/tools.js` (Search, Nearby, Draw an area, Inspect view), `drishti/src/share.js` (share links), `drishti/public/llms.txt`, `drishti/mcp/` (MCP server, its README, test and package files), `drishti/tests/analysis.test.mjs`
 - Changed `drishti/src/map.js` (MapLibre 6 module build), `src/main.js`, `src/ask.js` (search first), `src/askRules.js` (shared district spellings), `src/layers/index.js` (tool hooks), `src/style.css`, `index.html` (Tools section, tool bar), `pipeline/build.py` (writes `pincodes.json`), `tests/phase_checks.py` (tools check), `package.json`, `package-lock.json`, `.github/workflows/drishti-pages.yml` (Node 24, new tests), README, CHANGELOG, screenshots
 
+## Version 1.2
+- Added `drishti/src/catalog.json` (every country the map covers), `drishti/tests/test_world.py`
+- Changed `drishti/pipeline/world.py` (standard countries: Natural Earth regions, Wikidata population, Geofabrik pharmacies), `pipeline/hops.py` and its output `public/basemap/world-countries.json`, `src/countries.js` (country search instead of tabs), `src/world.js`, `src/main.js`, `src/ask.js`, `src/style.css`, `tests/phase_checks.py`, `package.json`, `package-lock.json`, README, DATA_SOURCES, CHANGELOG, `public/llms.txt`, `docs/HOW_THE_CODE_WORKS.md`
+

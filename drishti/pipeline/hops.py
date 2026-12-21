@@ -1,7 +1,7 @@
 """Shapes for clicking a country on the globe to open it.
 
 Writes public/basemap/world-countries.json: one plain outline for each place
-the map covers (India, Singapore, New Zealand, Australia and the European
+the map covers (India, the countries in src/catalog.json and the European
 countries in Eurostat's NUTS 2024 set). The front end draws them invisibly and
 uses them to know which country was clicked or hovered.
 
@@ -28,6 +28,10 @@ EUROPE = ("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT 
           "IS LI NO CH AL ME MK RS TR").split()
 NUTS_CODE = {"GR": "EL"}
 OTHERS = {"SG": "sg", "NZ": "nz", "AU": "au"}
+# Every "standard" country in the catalog (src/catalog.json) too.
+CATALOG = json.loads((PUBLIC.parent / "src" / "catalog.json").read_text())["countries"]
+OTHERS.update({c["iso2"]: c["code"] for c in CATALOG if c.get("kind") == "standard"})
+BOXES = {c["iso2"]: box(*c["bbox"]) for c in CATALOG if c.get("kind") == "standard"}
 EUROPE_BOX = box(-32, 27, 45, 72)  # leaves out overseas parts, for example French Guiana
 
 
@@ -59,7 +63,11 @@ def main():
         p = f["properties"]
         iso = p["ISO_A2"] if p["ISO_A2"] != "-99" else p["ISO_A2_EH"]
         if iso in OTHERS:
-            add(OTHERS[iso], p["NAME_EN"] or p["NAME"], shape(f["geometry"]).buffer(0), tol=0.002 if iso == "SG" else 0.05)
+            g = shape(f["geometry"]).buffer(0)
+            if iso in BOXES:
+                g = g.intersection(BOXES[iso].buffer(1))  # the main part, as the country's page shows it
+            small = iso in ("SG", "BH", "QA")
+            add(OTHERS[iso], p["NAME_EN"] or p["NAME"], g, tol=0.002 if small else 0.05)
         elif iso in EUROPE:
             add("eu", p["NAME_EN"] or p["NAME"], shape(f["geometry"]).buffer(0).intersection(EUROPE_BOX), area=NUTS_CODE.get(iso, iso))
     out = PUBLIC / "basemap" / "world-countries.json"

@@ -1,4 +1,4 @@
-// Moving between countries: the sliding tabs, clicking a country on the
+// Moving between countries: the country search, clicking a country on the
 // globe, and a seamless flight from one country's page to the next.
 //
 // How the flight stays seamless across a page load:
@@ -9,47 +9,130 @@
 // 4. Then it zooms in.
 import { mapColors, onThemeChange } from './theme.js';
 
-export const COUNTRIES = [
-  { code: '', name: 'India', center: [82.8, 22.5] },
-  { code: 'sg', name: 'Singapore', center: [103.82, 1.35] },
-  { code: 'nz', name: 'New Zealand', short: 'NZ', center: [172.5, -41.3] },
-  { code: 'au', name: 'Australia', center: [134.0, -27.0] },
-  { code: 'eu', name: 'Europe', center: [12.0, 51.0] },
-];
+import catalog from './catalog.json';
+
+// Every place the map covers (src/catalog.json, shared with the data build).
+export const COUNTRIES = catalog.countries.map(({ osm, ...k }) => k);
 
 const FLIGHT_KEY = 'ad-flight';
+const RECENT_KEY = 'ad-recent';
 const OVERVIEW_ZOOM = 2.2;
 const BASE = ['sea', 'world-land']; // layers that stay while the data fades
 let leaving = false;
-let markTabs = () => {};
+let markPicked = () => {};
 
-// Tabs with a highlight that slides to the picked country.
-export function countryTabs(el, current, map) {
-  el.innerHTML = `<div class="tabs" role="tablist" aria-label="Country">
-    ${COUNTRIES.map((k) => `<button type="button" role="tab" data-code="${k.code}" aria-selected="${k.code === current}"${k.short ? ` title="${k.name}" aria-label="${k.name}"` : ''}>${k.short || k.name}</button>`).join('')}
-    <span class="tabs-mark" aria-hidden="true"></span></div>`;
-  const tabs = el.querySelector('.tabs');
-  const mark = el.querySelector('.tabs-mark');
-  const place = (btn) => {
-    mark.style.width = `${btn.offsetWidth}px`;
-    mark.style.transform = `translateX(${btn.offsetLeft}px)`;
-  };
-  const active = () => tabs.querySelector('[aria-selected=true]');
-  // First placement without animation, so the highlight never slides in from the left on load.
-  mark.style.transition = 'none';
-  place(active());
-  active().scrollIntoView({ block: 'nearest', inline: 'center' });
-  requestAnimationFrame(() => requestAnimationFrame(() => (mark.style.transition = '')));
-  window.addEventListener('resize', () => place(active()));
-  markTabs = (code) => {
-    const btn = tabs.querySelector(`[data-code="${code}"]`);
-    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
-    place(btn);
-  };
-  tabs.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-code]');
-    if (btn && btn.dataset.code !== current) goToCountry(btn.dataset.code, map);
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+// A country named in some text ("uae", "Sri Lanka", "UK"), or null.
+export function findCountry(text) {
+  const q = norm(text);
+  if (!q) return null;
+  return COUNTRIES.find((k) => [k.name, k.short, ...(k.aliases || [])].filter(Boolean).some((n) => norm(n) === q)) || null;
+}
+
+function recent() {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter((c) => COUNTRIES.some((k) => k.code === c));
+  } catch {
+    return [];
+  }
+}
+function remember(code) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([code, ...recent().filter((c) => c !== code)].slice(0, 4)));
+  } catch {
+    /* private mode: no recent list */
+  }
+}
+
+// A search box for countries, with India and the last few countries as
+// buttons under it. Countries whose data did not build this week are listed
+// as coming soon.
+export function countryPicker(el, current, map) {
+  const here = COUNTRIES.find((k) => k.code === current) || COUNTRIES[0];
+  remember(here.code);
+  let ready = new Set(['', current]);
+  el.innerHTML = `<div class="cpick">
+      <label class="field-label" for="cpick-q">Country</label>
+      <div class="cpick-box">
+        <input id="cpick-q" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cpick-list" placeholder="Search a country (${COUNTRIES.length} places)" />
+      </div>
+      <ul id="cpick-list" class="cpick-list" role="listbox" hidden></ul>
+      <div class="cpick-chips" aria-label="Recent countries"></div>
+    </div>`;
+  const input = el.querySelector('input');
+  const list = el.querySelector('.cpick-list');
+  const chips = el.querySelector('.cpick-chips');
+  let shown = [];
+  let active = 0;
+
+  const label = (k) => k.short || k.name;
+  function drawChips(pick = here.code) {
+    const codes = [...new Set([pick, '', ...recent()])].slice(0, 5);
+    chips.innerHTML = codes.map((c) => COUNTRIES.find((k) => k.code === c)).filter(Boolean)
+      .map((k) => `<button type="button" data-code="${k.code}" aria-pressed="${k.code === pick}"${k.short ? ` title="${k.name}"` : ''}>${label(k)}</button>`).join('');
+  }
+  function drawList() {
+    const q = norm(input.value);
+    shown = COUNTRIES.filter((k) => !q || [k.name, k.short, k.group, ...(k.aliases || [])].filter(Boolean).some((n) => norm(n).includes(q)))
+      .sort((a, b) => Number(ready.has(b.code)) - Number(ready.has(a.code)) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+    active = Math.max(0, shown.findIndex((k) => ready.has(k.code)));
+    let group = null;
+    list.innerHTML = shown.length ? shown.map((k, i) => {
+      const head = !q && k.group !== group && ready.has(k.code) ? `<li class="cpick-group" role="presentation">${k.group}</li>` : '';
+      group = k.group;
+      const ok = ready.has(k.code);
+      return `${head}<li role="option" id="cpick-${i}" data-i="${i}" aria-selected="${i === active}" aria-disabled="${!ok}" class="${k.code === current ? 'here' : ''}">${k.name}${ok ? '' : ' <small>coming soon</small>'}${k.code === current ? ' <small>open now</small>' : ''}</li>`;
+    }).join('') : '<li class="cpick-none" role="presentation">No country by that name yet</li>';
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+  function close() {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+  }
+  function choose(k) {
+    if (!k || !ready.has(k.code)) return;
+    close();
+    input.value = '';
+    if (k.code !== current) goToCountry(k.code, map);
+  }
+  input.addEventListener('focus', drawList);
+  input.addEventListener('input', drawList);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.hidden) drawList();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      for (let i = active + step; i >= 0 && i < shown.length; i += step) if (ready.has(shown[i].code)) { active = i; break; }
+      list.querySelectorAll('[role=option]').forEach((li) => li.setAttribute('aria-selected', String(Number(li.dataset.i) === active)));
+      list.querySelector(`#cpick-${active}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      choose(findCountry(input.value) || shown[active]);
+    } else if (e.key === 'Escape') {
+      close();
+      input.blur();
+    }
   });
+  list.addEventListener('mousedown', (e) => e.preventDefault()); // keep the box focused while picking
+  list.addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-i]');
+    if (li) choose(shown[Number(li.dataset.i)]);
+  });
+  input.addEventListener('blur', () => setTimeout(close, 120));
+  chips.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-code]');
+    if (b && b.dataset.code !== current) goToCountry(b.dataset.code, map);
+  });
+  markPicked = (code) => drawChips(code);
+  drawChips();
+  // Which countries built this week (the others show as coming soon).
+  fetch(`${import.meta.env.BASE_URL}data/world/countries.json`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (d) ready = new Set(['', current, ...d.countries.map((k) => k.code)]);
+    if (!list.hidden) drawList();
+  }).catch(() => {});
+  return { findCountry };
 }
 
 // Fly to another country and open its page. `area` opens one European country.
@@ -63,7 +146,7 @@ export function goToCountry(code, map, area = null) {
   else url.searchParams.delete('country');
   if (area) url.searchParams.set('area', area);
   const go = () => window.location.assign(url.toString());
-  markTabs(code);
+  markPicked(code);
   document.getElementById('hop-tip')?.remove();
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!map || calm) return go();
@@ -183,7 +266,7 @@ export async function addWorldLand(map, beforeId) {
 export async function addCountryHops(map, current) {
   const shapes = await (await fetch(`${import.meta.env.BASE_URL}basemap/world-countries.json`)).json();
   shapes.features = shapes.features.filter((f) => f.properties.code !== current);
-  const pins = COUNTRIES.filter((k) => k.code !== current).map((k) => ({ type: 'Feature', properties: { code: k.code, name: k.name }, geometry: { type: 'Point', coordinates: k.center } }));
+  const pins = COUNTRIES.filter((k) => k.code !== current).map((k) => ({ type: 'Feature', properties: { code: k.code, name: k.short || k.name }, geometry: { type: 'Point', coordinates: k.center } }));
   map.addSource('hops', { type: 'geojson', data: shapes });
   map.addSource('hop-pins', { type: 'geojson', data: { type: 'FeatureCollection', features: pins } });
   const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0f8a7a';
@@ -194,7 +277,7 @@ export async function addCountryHops(map, current) {
   map.addLayer({ id: 'hop-dot', type: 'circle', source: 'hop-pins', maxzoom: 5.5, paint: { 'circle-color': accent(), 'circle-radius': 5, 'circle-stroke-color': mapColors().land, 'circle-stroke-width': 2 } });
   map.addLayer({
     id: 'hop-name', type: 'symbol', source: 'hop-pins', maxzoom: 5.5,
-    layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': ['NotoSans-Medium'], 'text-size': 11, 'text-letter-spacing': 0.1, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-allow-overlap': true },
+    layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': ['NotoSans-Medium'], 'text-size': 11, 'text-letter-spacing': 0.1, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true },
     paint: { 'text-color': mapColors().label, 'text-halo-color': mapColors().labelHalo, 'text-halo-width': 1.6 },
   });
   onThemeChange(() => {

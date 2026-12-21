@@ -100,10 +100,16 @@ def world_view(page, name):
     p2.route("**/*", stub_outside)
     p2.goto(page.url.split("?")[0] + "?country=nz", wait_until="networkidle")
     p2.wait_for_function("window.__ad && window.__ad.ready", timeout=30000)
-    assert p2.get_attribute(".tabs button[aria-selected=true]", "data-code") == "nz", "country tab not set"
+    assert p2.get_attribute(".cpick-chips button[aria-pressed=true]", "data-code") == "nz", "country not marked in the picker"
     assert "New Zealand" in p2.inner_text("#crumbs"), "country title missing"
     assert p2.inner_text("#ranking").count("\n") >= 3, "country ranking missing"
     p2.screenshot(path=f"docs/images/{name}-nz.png")
+    # The country search finds another country and offers it.
+    p2.evaluate("window.__ad.ui.open()")
+    p2.fill("#cpick-q", "sri")
+    p2.wait_for_selector("#cpick-list li[role=option]", timeout=5000)
+    assert "Sri Lanka" in p2.inner_text("#cpick-list"), "country search did not find Sri Lanka"
+    p2.screenshot(path=f"docs/images/{name}-country-search.png")
     p2.close()
     assert not errors, "; ".join(errors)
 
