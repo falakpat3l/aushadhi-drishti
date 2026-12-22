@@ -36,6 +36,7 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 | 9 | Other countries: Singapore, New Zealand, Australia and Europe (country switch; access score from people per pharmacy or pharmacist and share aged 65+) | Done |
 | 10 | Ideas from the latest God's Eye View: search, share links, Nearby, Draw an area, Inspect view, and AI agent access (`llms.txt` and an [MCP server](mcp/README.md)) | Done |
 | 11 | 14 more countries (South Asia, the Gulf, Malaysia, Japan, the UK, the US, Canada) and a country search; population from each country's own statistics office (1.2.1) | Done |
+| 12 | One globe with no page loads between countries, and a new layout (1.3.0) | Done |
 
 ## Folder map
 
@@ -46,10 +47,13 @@ drishti/
     theme.js            light and dark mode
     world.js            the view for other countries
     catalog.json        every country the map covers (shared with the data build)
-    countries.js        country search, flights between countries, clickable globe
-    main.js             starts everything
-    map.js              the map: no API keys, no street-map tiles
-    ui.js               side panel and phone bottom sheet
+    main.js             starts everything and opens countries on the globe
+    map.js              the globe: no API keys, no street-map tiles
+    scene.js            one open country: fades in, fades out, cleans up after itself
+    fly.js              camera moves
+    countries.js        the country list, and the dots you can tap on the globe
+    search.js           the search box: countries, places, pincodes, questions
+    ui.js               the panel, and the sheet you drag on phones
     credits.js          attribution line, always visible
     insights.js         gap score and per-person measures
     medicine.js         alerts layer, timeline, medicine check

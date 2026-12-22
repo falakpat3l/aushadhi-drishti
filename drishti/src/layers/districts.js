@@ -1,6 +1,6 @@
 // District shapes, coloured by the chosen measure. Tap or click a district
 // for details.
-import { loadJSON } from '../data.js';
+import { loadJSON, shapeURL } from '../data.js';
 import { METRICS, metricById, aboutMetric } from '../metrics.js';
 import { esc } from '../ui.js';
 import { mapColors, onThemeChange } from '../theme.js';
@@ -29,15 +29,15 @@ export function fillColor(pal, c) {
 }
 
 export async function addDistricts(map, ui) {
-  const fc = await loadJSON('districts.geojson');
-  const byLgd = new Map(fc.features.map((f) => [f.properties.lgd, f.properties]));
-  // MapLibre only needs the shape and the id; full numbers stay in byLgd.
-  const slim = { type: 'FeatureCollection', features: fc.features.map((f) => ({ type: 'Feature', id: f.properties.lgd, properties: { lgd: f.properties.lgd, slug: f.properties.slug }, geometry: f.geometry })) };
+  // The numbers come first; the borders load and draw in the background.
+  const { rows } = await loadJSON('districts.json');
+  const byLgd = new Map(rows.map((p) => [p.lgd, p]));
   const labels = {
     type: 'FeatureCollection',
-    features: fc.features.filter((f) => f.properties.label).map((f) => ({ type: 'Feature', properties: { name: f.properties.name, slug: f.properties.slug }, geometry: { type: 'Point', coordinates: f.properties.label } })),
+    features: rows.filter((p) => p.label).map((p) => ({ type: 'Feature', properties: { name: p.name, slug: p.slug }, geometry: { type: 'Point', coordinates: p.label } })),
   };
-  map.addSource('districts', { type: 'geojson', data: slim });
+  map.addSource('districts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'lgd', maxzoom: 10 });
+  const drawn = shapeURL('districts-map.geojson').then((u) => map.getSource('districts').setData(u));
   map.addSource('district-labels', { type: 'geojson', data: labels });
 
   let c = mapColors();
@@ -46,7 +46,7 @@ export async function addDistricts(map, ui) {
   let selected = null;
   let visible = true; // only the layer on screen draws the legend
 
-  map.addLayer({ id: 'districts-fill', type: 'fill', source: 'districts', paint: { 'fill-color': fillColor(c.scale, c), 'fill-opacity': 0.92 } }, BEFORE);
+  map.addLayer({ id: 'districts-fill', type: 'fill', source: 'districts', paint: { 'fill-color': fillColor(c.scale, c), 'fill-opacity': 0.94 } }, BEFORE);
   map.addLayer({ id: 'districts-line', type: 'line', source: 'districts', paint: { 'line-color': c.districtLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 8, 1] } }, BEFORE);
   map.addLayer({
     id: 'districts-focus', type: 'line', source: 'districts',
@@ -79,6 +79,7 @@ export async function addDistricts(map, ui) {
   // Hover outline (mouse only).
   let hovered = null;
   map.on('mousemove', 'districts-fill', (e) => {
+    if (map.isMoving()) return;
     const id = e.features[0]?.id;
     if (id === hovered) return;
     if (hovered != null) map.setFeatureState({ source: 'districts', id: hovered }, { hover: false });
@@ -99,11 +100,12 @@ export async function addDistricts(map, ui) {
     map.setPaintProperty('label-district', 'text-color', c.label);
     map.setPaintProperty('label-district', 'text-halo-color', c.labelHalo);
     paint();
-  });
+  }, map.signal);
 
   return {
     byLgd,
-    features: fc.features,
+    rows,
+    drawn, // settles once the borders have arrived
     paint,
     get metric() {
       return current;
@@ -125,6 +127,7 @@ export async function addDistricts(map, ui) {
   };
 }
 
+// The colour key: what the colours mean, from good to bad.
 export function drawLegend(el, m, vals, breaks, pal) {
   const v = vals.filter((x) => x != null);
   if (!v.length) {
@@ -132,11 +135,13 @@ export function drawLegend(el, m, vals, breaks, pal) {
     return;
   }
   const edges = [Math.min(...v), ...breaks, Math.max(...v)];
+  const good = esc(m.goodLabel || 'Well served');
+  const bad = esc(m.badLabel || 'Underserved');
+  const [left, right] = m.worse === 'low' ? [bad, good] : [good, bad];
   el.innerHTML = `
     <div class="legend-title">${esc(m.label)}</div>
     <div class="ramp">${pal.map((col, i) => `<span style="background:${col}" title="${esc(m.fmt(edges[i]))} to ${esc(m.fmt(edges[i + 1]))}"></span>`).join('')}</div>
-    <div class="ends"><span>${esc(m.fmt(edges[0]))}</span><span>${esc(m.fmt(edges[edges.length - 1]))}</span></div>
-    <div class="key"><span><i style="background:${pal[m.worse === 'low' ? 4 : 0]}"></i>${esc(m.goodLabel || 'Well served')}</span><span><i style="background:${pal[m.worse === 'low' ? 0 : 4]}"></i>${esc(m.badLabel || 'Underserved')}</span><span><i class="nodata"></i>No data</span></div>
+    <div class="ends"><span>${left} <b>${esc(m.fmt(edges[0]))}</b></span><span><b>${esc(m.fmt(edges[edges.length - 1]))}</b> ${right}</span></div>
     ${m.source ? `<div class="source">${esc(m.source)}</div>` : ''}`;
 }
 

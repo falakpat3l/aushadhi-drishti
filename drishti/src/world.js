@@ -4,11 +4,10 @@
 import { loadJSON } from './data.js';
 import { mapColors, onThemeChange } from './theme.js';
 import { classBreaks, classOf, fillColor, drawLegend } from './layers/districts.js';
-import { fitTo } from './map.js';
-import { esc } from './ui.js';
+import { fitTo } from './fly.js';
+import { esc, kv, rankList, short } from './ui.js';
 import { addCredit } from './credits.js';
-import { goToCountry, addWorldLand, addCountryHops, arrive } from './countries.js';
-
+import { countryBy } from './countries.js';
 
 const n0 = (v) => (v == null ? 'n/a' : Math.round(v).toLocaleString('en-GB'));
 const MEASURES = [
@@ -32,7 +31,7 @@ const SOON = {
   nz: [['Smaller areas (territorial authorities)', 'their boundary files need a free Stats NZ account to download'], ['Official pharmacy list', 'pharmacies come from OpenStreetMap for now']],
 };
 
-export async function startWorld(map, ui, code) {
+export async function startWorld(map, ui, code, startArea = null) {
   const base = `world/${code}/`;
   const [meta, fc, pts, bm] = await Promise.all(['meta.json', 'regions.geojson', 'points.json', 'basemap.json'].map((f) => loadJSON(base + f)));
   // Europe: countries act like India's states (pick one to see its regions).
@@ -51,7 +50,6 @@ export async function startWorld(map, ui, code) {
   map.addSource('w-near', { type: 'geojson', data: { type: 'FeatureCollection', features: bm.neighbours.map((n) => ({ type: 'Feature', properties: { name: n.name }, geometry: n.geometry })) } });
   map.addLayer({ id: 'w-near', type: 'fill', source: 'w-near', paint: { 'fill-color': c.neighbour } });
   map.addLayer({ id: 'w-near-line', type: 'line', source: 'w-near', paint: { 'line-color': c.neighbourLine, 'line-width': 0.8 } });
-  await addWorldLand(map, 'w-near');
 
   // Regions.
   const byId = new Map(fc.features.map((f, i) => [i + 1, f.properties]));
@@ -71,9 +69,11 @@ export async function startWorld(map, ui, code) {
     map.addLayer({ id: 'w-border', type: 'line', source: 'w-country', paint: { 'line-color': c.border, 'line-width': 1.6 } });
   }
 
-  // Pharmacy dots.
-  map.addSource('w-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: pts.rows.map((r, i) => ({ type: 'Feature', properties: { i }, geometry: { type: 'Point', coordinates: [r[0], r[1]] } })) } });
-  map.addLayer({ id: 'w-dots', type: 'circle', source: 'w-dots', layout: { visibility: 'none' }, paint: { 'circle-color': '#d4860b', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 12, 5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 0.8 } });
+  // Pharmacy dots, put on the map the first time they are switched on.
+  let dotted = false;
+  const dots = () => ({ type: 'FeatureCollection', features: pts.rows.map((r, i) => ({ type: 'Feature', properties: { i }, geometry: { type: 'Point', coordinates: [r[0], r[1]] } })) });
+  map.addSource('w-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'w-dots', type: 'circle', source: 'w-dots', layout: { visibility: 'none' }, paint: { 'circle-color': '#d4860b', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 6, 2.5, 12, 5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 4, 0, 7, 0.8] } });
 
   // Names: regions, then cities.
   const text = (k) => ({ 'text-color': k.label, 'text-halo-color': k.labelHalo, 'text-halo-width': 1.4 });
@@ -86,13 +86,19 @@ export async function startWorld(map, ui, code) {
     <div class="field"><span class="field-label">Show by</span><div class="seg" role="group" aria-label="Show by"><button type="button" data-wlevel="group">Countries</button><button type="button" data-wlevel="region">Regions</button></div></div>` : ''}
     <div class="field"><label for="w-metric">Colour by</label><select id="w-metric">${measures.map((m) => `<option value="${m.id}">${esc(m.label)}</option>`).join('')}</select></div>
     <div class="switches">
-      ${meta.counts_only ? `<p class="note">${Number(meta.pharmacies).toLocaleString('en-GB')} licensed pharmacies, counted by ${esc(meta.unit)} (no map dots).</p>` : `<label><input type="checkbox" id="w-dots-box" ${pts.rows.length ? '' : 'disabled'}><span><i class="dot" style="background:#d4860b"></i>Pharmacies <small>${pts.rows.length ? pts.rows.length.toLocaleString('en-GB') : 'none in this build'}</small></span></label>`}
+      ${meta.counts_only && meta.pharmacies ? `<p class="note">${Number(meta.pharmacies).toLocaleString('en-GB')} licensed pharmacies, counted by ${esc(meta.unit)} (no map dots).</p>` : `<label><input type="checkbox" id="w-dots-box" ${pts.rows.length ? '' : 'disabled'}><span><i class="dot" style="background:#d4860b"></i>Pharmacies <small>${pts.rows.length ? pts.rows.length.toLocaleString('en-GB') : 'none in this build'}</small></span></label>`}
     </div>
     <div id="ranking"></div>
     <p class="note">Data built ${esc(meta.built)}. ${esc(pts.label)}.</p>`;
   document.getElementById('soon').innerHTML = (SOON[code] || STANDARD_SOON).map(([t, why]) => `<li><strong>${esc(t)}</strong><span>${esc(why)}</span></li>`).join('');
   const sel = document.getElementById('w-metric');
-  document.getElementById('w-dots-box')?.addEventListener('change', (e) => map.setLayoutProperty('w-dots', 'visibility', e.target.checked ? 'visible' : 'none'));
+  document.getElementById('w-dots-box')?.addEventListener('change', (e) => {
+    if (e.target.checked && !dotted) {
+      dotted = true;
+      map.getSource('w-dots').setData(dots());
+    }
+    map.setLayoutProperty('w-dots', 'visibility', e.target.checked ? 'visible' : 'none');
+  });
 
   let selected = null;
   let level = groups ? 'group' : 'region'; // Europe opens by country
@@ -121,8 +127,8 @@ export async function startWorld(map, ui, code) {
     title(m);
     const top = [...pool.entries()].filter(([, p]) => p.access_score != null).sort((a, b) => b[1].access_score - a[1].access_score).slice(0, 5);
     const where = showGroups ? 'Countries' : area ? `Regions of ${byGroupCode(area)?.name || area}` : 'Places';
-    document.getElementById('ranking').innerHTML = `<p class="note"><strong>${esc(where)} where one more pharmacy would help most</strong></p>
-      <ol class="results">${top.map(([id, p]) => `<li><button type="button" data-${showGroups ? 'gid' : 'id'}="${id}">${esc(p.name)}</button> ${n0(p.access_score)}</li>`).join('')}</ol>
+    document.getElementById('ranking').innerHTML = `<h3>${esc(where)} where one more pharmacy would help most</h3>
+      ${rankList(top.map(([id, p]) => [showGroups ? 'gid' : 'id', id, p.name, '', p.access_score]))}
       <p class="note">Access score: ${esc(weightsLine)}.</p>`;
   }
   function byGroupCode(codeId) {
@@ -137,23 +143,33 @@ export async function startWorld(map, ui, code) {
       const b = byGroupCode(area)?.bbox;
       if (b) fitTo(map, [[b[0], b[1]], [b[2], b[3]]]);
     } else {
-      const [w, s, e, n] = meta.bbox;
+      const [w, s, e, n] = countryBy(code).bbox;
       fitTo(map, [[w, s], [e, n]]);
     }
     paint();
   }
+  const years = [...new Set([...byId.values()].map((p) => p.people_year).filter(Boolean))];
   function title(m, place) {
-    const by = level === 'group' ? 'country' : meta.unit;
-    const where = area ? byGroupCode(area)?.name || area : meta.name;
-    ui.crumbs.innerHTML = `<div class="path"><button type="button" data-go="india">India</button><i>/</i>${area ? `<button type="button" data-go="all">${esc(meta.name)}</button><i>/</i>` : ''}<span>${esc(where)}</span>${place ? `<i>/</i><span>${esc(place)}</span>` : ''}</div>
-      <h1>${esc(m.title)}</h1><p>By ${esc(by)}, ${esc(where)}. ${esc(m.sub)}</p>`;
+    const g = area ? byGroupCode(area) : null;
+    const path = g || place ? [[`All of ${meta.name}`, 'all']] : [];
+    const people = g ? g.people : meta.people;
+    const stats = [[years.length === 1 ? `People (${years[0]})` : 'People', short(people)]];
+    if (meta.per_pharmacist) {
+      if (g?.people_per_pharmacy) stats.push(['People per pharmacist', n0(g.people_per_pharmacy)]);
+      else stats.push(['Countries', String(byGroup.size)], ['Regions', String(byId.size)]);
+    } else if (meta.pharmacies) stats.push(['Pharmacies on record', n0(meta.pharmacies)], ['People per pharmacy', n0(people / meta.pharmacies)]);
+    ui.head({ path, title: g ? g.name : meta.name, sub: m.title, stats });
+  }
+  function select(id) {
+    if (selected != null) map.setFeatureState({ source: 'w-regions', id: selected }, { selected: false });
+    selected = id;
+    if (id != null) map.setFeatureState({ source: 'w-regions', id }, { selected: true });
+    else title(measures.find((x) => x.id === sel.value));
   }
   function open(id, fly) {
     const p = byId.get(id);
     if (!p) return;
-    if (selected != null) map.setFeatureState({ source: 'w-regions', id: selected }, { selected: false });
-    selected = id;
-    map.setFeatureState({ source: 'w-regions', id }, { selected: true });
+    select(id);
     if (fly) {
       const f = fc.features[id - 1];
       fitTo(map, bboxOf(f.geometry));
@@ -167,7 +183,7 @@ export async function startWorld(map, ui, code) {
         ? [['People per pharmacist (country)', n0(p.people_per_pharmacy)]]
         : [['Pharmacies on record', n0(p.pharmacies)], ['Pharmacies per 10,000 people', p.per_10k == null ? 'n/a' : p.per_10k.toFixed(2)], ['People per pharmacy', p.people_per_pharmacy == null && p.people && pts.rows.length ? 'no pharmacy on record' : n0(p.people_per_pharmacy)]]),
     ];
-    ui.showDetail(`${p.name}, ${meta.name}`, `<table class="kv">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`);
+    ui.showDetail(`${p.name}, ${meta.name}`, kv(rows));
     title(measures.find((x) => x.id === sel.value), p.name);
   }
 
@@ -185,10 +201,11 @@ export async function startWorld(map, ui, code) {
     if (g) pickArea(byGroup.get(Number(g.dataset.gid)).id);
   });
   ui.crumbs.addEventListener('click', (e) => {
-    if (e.target.closest('button[data-go=india]')) goToCountry('', map);
     if (e.target.closest('button[data-go=all]')) pickArea(null);
-  });
+  }, { signal: map.signal });
+  window.addEventListener('ad:detail-closed', () => select(null), { signal: map.signal });
   map.on('click', (e) => {
+    if (e.defaultPrevented) return; // another country was tapped
     const box = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
     const dot = map.getLayoutProperty('w-dots', 'visibility') === 'visible' ? map.queryRenderedFeatures(box, { layers: ['w-dots'] })[0] : null;
     if (dot) {
@@ -212,7 +229,6 @@ export async function startWorld(map, ui, code) {
   map.on('mouseleave', 'w-fill', () => (map.getCanvas().style.cursor = ''));
   onThemeChange(() => {
     c = mapColors();
-    map.setPaintProperty('sea', 'background-color', c.sea);
     map.setPaintProperty('w-near', 'fill-color', c.neighbour);
     map.setPaintProperty('w-near-line', 'line-color', c.neighbourLine);
     map.setPaintProperty('w-line', 'line-color', c.stateLine);
@@ -221,20 +237,11 @@ export async function startWorld(map, ui, code) {
     if (map.getLayer('w-gline')) map.setPaintProperty('w-gline', 'line-color', c.border);
     for (const [k, v] of Object.entries(text(c))) map.setPaintProperty('w-names', k, v);
     paint();
-  });
+  }, map.signal);
 
   addCredit('world', creditLine(code));
   paint();
-  await addCountryHops(map, code);
-  // ?area=DE opens one European country (from a click on the globe).
-  const startArea = new URLSearchParams(window.location.search).get('area');
-  const zoomIn = (animate) => {
-    if (startArea && byGroupCode(startArea)) return pickArea(startArea);
-    const [w, s, e, n] = meta.bbox;
-    fitTo(map, [[w, s], [e, n]], animate);
-  };
-  if (window.__flight) arrive(map, () => zoomIn(true)); // fly in when arriving from another country
-  else zoomIn(false);
+  if (startArea && byGroupCode(startArea)) pickArea(startArea); // one European country, picked on the globe
   return { meta, open, paint };
 }
 

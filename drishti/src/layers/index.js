@@ -8,13 +8,12 @@ import { addPoints, POINT_STYLES } from './points.js';
 import { pincodeLayer } from './pincodes.js';
 import { addStates } from './states.js';
 import { addBasemap } from './basemap.js';
-import { esc } from '../ui.js';
+import { esc, kv, rankList, short } from '../ui.js';
 import { addCredit } from '../credits.js';
 import { districtDetail, pincodeDetail } from '../details.js';
 import { rankingHtml } from '../insights.js';
 import { setupMedicines } from '../medicine.js';
 import { aboutMetric } from '../metrics.js';
-import { addWorldLand, addCountryHops, arrive } from '../countries.js';
 import { resetView, fitTo } from '../map.js';
 
 const EMPTY = { jak: [], pharmacy: [], hospital: [], gov: [] };
@@ -23,7 +22,6 @@ const GOV_TYPES = { DHO: 'District hospital', THO: 'Taluka hospital', CHC: 'Comm
 export async function registerLayers(map, ui) {
   const meta = await loadJSON('meta.json');
   await addBasemap(map);
-  await addWorldLand(map, 'neighbours-fill');
   const districts = await addDistricts(map, ui);
   const pincodes = pincodeLayer(map, ui);
   const states = await addStates(map, ui);
@@ -89,15 +87,20 @@ export async function registerLayers(map, ui) {
   let openName = null;
   function crumbs(district = openName) {
     openName = district;
-    const parts = [`<button type="button" data-go="india">India</button>`];
-    if (current) parts.push(`<button type="button" data-go="state">${esc(current.name)}</button>`);
-    if (district) parts.push(`<span>${esc(district)}</span>`);
+    const path = current ? [['India', 'india']] : [];
+    if (current && district) path.push([`All of ${current.name}`, 'state']); // back out from a district
     const a = aboutMetric(level === 'pincode' ? 'outlets_per_10k' : metricSel.value);
-    const by = { state: 'By state', district: 'By district', pincode: 'By pincode' }[level];
-    const title = level === 'pincode' ? 'Where are the medicine outlets?' : a.title;
-    ui.crumbs.innerHTML = `<div class="path">${parts.join('<i>/</i>')}</div>
-      <h1>${esc(title)}</h1>
-      <p>${esc(by)}${current ? `, ${esc(current.name)}` : ', India'}. ${esc(level === 'pincode' ? 'Kendras plus mapped pharmacies' : a.sub)}</p>`;
+    const from = current || meta.india;
+    ui.head({
+      path,
+      title: current ? current.name : 'India',
+      sub: level === 'pincode' ? 'Where are the medicine outlets?' : a.title,
+      stats: [
+        ['People (2011)', short(from.pop2011, true)],
+        ['Jan Aushadhi Kendras', from.jak.toLocaleString('en-IN')],
+        ['People per Kendra', from.jak ? short(from.pop2011 / from.jak, true) : 'n/a'],
+      ],
+    });
   }
 
   function setLevel(l) {
@@ -116,12 +119,12 @@ export async function registerLayers(map, ui) {
   function drawRanking() {
     if (level === 'state') {
       const top = [...states.bySlug.values()].filter((p) => p.gap_rank).sort((a, b) => a.gap_rank - b.gap_rank).slice(0, 5);
-      ranking.innerHTML = `<p class="note"><strong>States most in need of generic stores</strong></p>
-        <ol class="results">${top.map((p) => `<li><button type="button" data-slug="${p.slug}">${esc(p.name)}</button> ${Math.round(p.gap_score)}</li>`).join('')}</ol>`;
+      ranking.innerHTML = `<h3>States most in need of generic stores</h3>
+        ${rankList(top.map((p) => ['slug', p.slug, p.name, '', p.gap_score]))}`;
       return;
     }
-    const feats = current ? districts.features.filter((f) => f.properties.slug === current.slug) : districts.features;
-    ranking.innerHTML = rankingHtml(feats, meta.india.gap_weights, current ? current.name : null);
+    const rows = current ? districts.rows.filter((p) => p.slug === current.slug) : districts.rows;
+    ranking.innerHTML = rankingHtml(rows, meta.india.gap_weights, current ? current.name : null);
   }
 
   // Only switches that can do something right now are shown.
@@ -167,6 +170,7 @@ export async function registerLayers(map, ui) {
     }
     await pincodes.setState(current ? current.slug : null);
     const pts = current ? await loadJSON(`states/${current.slug}/points.json`) : EMPTY;
+    if (map.closed || (current?.slug || null) !== (slug || null)) return; // moved on while it loaded
     for (const k of Object.keys(POINT_STYLES)) layers[k].setRows(pts[k] || []);
     changed();
   }
@@ -176,10 +180,7 @@ export async function registerLayers(map, ui) {
     districts.select(p.lgd);
     openLgd = p.lgd;
     crumbs(p.name);
-    if (fly) {
-      const f = districts.features.find((x) => x.properties.lgd === p.lgd);
-      if (f) fitTo(map, bboxOf(f.geometry));
-    }
+    if (fly) fitTo(map, [p.bbox.slice(0, 2), p.bbox.slice(2)]);
     ui.showDetail(`${p.name}, ${p.state}`, districtDetail(p, meta.india.districts, st ? st.districts : 0));
     changed();
   }
@@ -200,14 +201,14 @@ export async function registerLayers(map, ui) {
 
   // Taps and clicks: dots first, then pincodes, then districts.
   map.on('click', (e) => {
-    if (map.__adCapture) return; // a tool (Nearby, Draw an area) is listening to taps
+    if (map.__adCapture || e.defaultPrevented) return; // a tool is listening, or another country was tapped
     const dotLayers = Object.values(layers).filter((l) => l.layerId).map((l) => l.layerId).filter((id) => map.getLayoutProperty(id, 'visibility') === 'visible');
     const box = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
     const dot = dotLayers.length ? map.queryRenderedFeatures(box, { layers: dotLayers })[0] : null;
     if (dot) {
       const kind = dot.layer.id.replace('dots-', '');
       const info = layers[kind].info(dot.properties.i);
-      ui.showDetail(info.title, table(info.rows, info.html));
+      ui.showDetail(info.title, kv(info.rows, info.html));
       return;
     }
     const alert = map.getLayer('alerts-dots') && map.getLayoutProperty('alerts-dots', 'visibility') === 'visible' ? map.queryRenderedFeatures(box, { layers: ['alerts-dots'] })[0] : null;
@@ -218,7 +219,7 @@ export async function registerLayers(map, ui) {
     }
     if (level === 'state') {
       const sf = map.queryRenderedFeatures(e.point, { layers: ['states-fill'] })[0];
-      if (sf) pickState(states.slugAt(sf.id));
+      if (sf) pickState(sf.id);
       return;
     }
     const d = map.queryRenderedFeatures(e.point, { layers: ['districts-fill'] })[0];
@@ -247,7 +248,16 @@ export async function registerLayers(map, ui) {
     const go = ev.target.closest('button[data-go]')?.dataset.go;
     if (go === 'india') pickState(null);
     if (go === 'state' && current) pickState(current.slug);
-  });
+  }, { signal: map.signal });
+  const clearDistrict = () => {
+    districts.select(null);
+    openLgd = null;
+    crumbs(null);
+  };
+  window.addEventListener('ad:detail-closed', () => {
+    clearDistrict();
+    changed();
+  }, { signal: map.signal });
   metricSel.value = districts.metric;
   metricSel.addEventListener('change', () => {
     if (level === 'state') states.paint(metricSel.value);
@@ -266,8 +276,6 @@ export async function registerLayers(map, ui) {
   document.getElementById('data-date').textContent = `Data built ${meta.built}.`;
   await pickState(null, { fly: false });
   setLevel('district');
-  await addCountryHops(map, '');
-  if (window.__flight) arrive(map, () => resetView(map)); // finish the flight from another country
 
   addCredit('lgd', 'Districts: LGD via <a href="https://github.com/yashveeeeeeer/india-geodata" target="_blank" rel="noopener">india-geodata</a>');
   addCredit('census', 'Population: Census 2011');
@@ -278,12 +286,9 @@ export async function registerLayers(map, ui) {
 
   return {
     meta, districts, pincodes, layers, showDistrict, pickState,
+    states: states.bySlug,
     // Close the open district (a tool result now fills the details card).
-    clearDistrict: () => {
-      districts.select(null);
-      openLgd = null;
-      crumbs(null);
-    },
+    clearDistrict,
     setLevel: (l) => (['state', 'district', 'pincode'].includes(l) && (l !== 'pincode' || current) ? setLevel(l) : null),
     get state() {
       return current;
@@ -297,22 +302,7 @@ export async function registerLayers(map, ui) {
   };
 }
 
-function bboxOf(geom) {
-  let w = 180, s = 90, e = -180, n = -90;
-  const walk = (c) => {
-    if (typeof c[0] === 'number') {
-      w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]);
-    } else c.forEach(walk);
-  };
-  walk(geom.coordinates);
-  return [[w, s], [e, n]];
-}
-
 function osmPath(id) {
   const kind = { n: 'node', w: 'way', r: 'relation' }[id[0]];
   return `${kind}/${id.slice(1)}`;
-}
-
-export function table(rows, html = false) {
-  return `<table class="kv">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${html ? v : esc(v)}</td></tr>`).join('')}</table>`;
 }

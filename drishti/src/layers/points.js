@@ -24,7 +24,7 @@ export function addPoints(map, kind, rows, makeInfo) {
       'circle-stroke-width': 0.8,
     },
   });
-  onThemeChange(() => map.setPaintProperty(id, 'circle-stroke-color', stroke()));
+  onThemeChange(() => map.setPaintProperty(id, 'circle-stroke-color', stroke()), map.signal);
   map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
   map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''));
 

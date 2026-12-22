@@ -6,33 +6,37 @@ const listeners = new Set();
 // Map colours for each mode. Page colours live in style.css.
 export const MAP_COLORS = {
   light: {
-    sea: '#dde5ea',
-    neighbour: '#ececea',
-    neighbourLine: '#cfd2d4',
+    space: '#e9f1f4', // around the globe
+    glow: '#ffffff',
+    sea: '#c9dde6',
+    neighbour: '#f1f0ea',
+    neighbourLine: '#d3d3cb',
     land: '#ffffff',
     districtLine: 'rgba(0,0,0,0.16)',
     stateLine: 'rgba(0,0,0,0.55)',
-    border: '#111111',
+    border: '#22302d',
     dim: '#f0f0ee',
     noData: '#d9d9d9',
-    focus: '#0000ee',
-    label: '#1a1a1a',
-    labelHalo: 'rgba(255,255,255,0.92)',
-    labelMuted: '#6b6f73',
+    focus: '#10201d',
+    label: '#17211f',
+    labelHalo: 'rgba(255,255,255,0.9)',
+    labelMuted: '#5d6b69',
     // good to bad: green, yellow-green, sand, orange, red
     scale: ['#1f9e89', '#8fcf9f', '#f3e3a6', '#f2a167', '#d4553d'],
   },
   dark: {
-    sea: '#0b1014',
-    neighbour: '#1c2023',
-    neighbourLine: '#2c3236',
+    space: '#05090c',
+    glow: '#4a90a8',
+    sea: '#0e1f2a',
+    neighbour: '#1d282b',
+    neighbourLine: '#2e3b3f',
     land: '#1b2124',
     districtLine: 'rgba(255,255,255,0.14)',
     stateLine: 'rgba(230,230,230,0.55)',
     border: '#e6e6e6',
     dim: '#1f2528',
     noData: '#3a3f42',
-    focus: '#69cbd1',
+    focus: '#ffffff',
     label: '#e6e6e6',
     labelHalo: 'rgba(14,19,22,0.9)',
     labelMuted: '#8b959b',
@@ -48,16 +52,17 @@ export function mapColors() {
   return MAP_COLORS[currentTheme()];
 }
 
-export function onThemeChange(fn) {
+// Pass a scene's signal to stop listening when that country closes.
+export function onThemeChange(fn, signal) {
   listeners.add(fn);
+  signal?.addEventListener('abort', () => listeners.delete(fn));
 }
 
 function apply(theme) {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'dark' ? '#141414' : '#ffffff');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'dark' ? '#05090c' : '#e9f1f4');
   const btn = document.getElementById('theme-toggle');
   if (btn) {
-    btn.textContent = theme === 'dark' ? '☼' : '☾';
     btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   }
   listeners.forEach((fn) => fn(theme));

@@ -63,9 +63,10 @@ export async function setupShare(map, layers, tools) {
   let timer = null;
   function save() {
     clearTimeout(timer);
+    if (map.signal.aborted) return;
     timer = setTimeout(() => {
       const url = `${window.location.pathname}${writeShare(current())}${window.location.hash}`;
-      if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(null, '', url);
+      if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, '', url);
     }, 250);
   }
 
@@ -99,8 +100,9 @@ export async function setupShare(map, layers, tools) {
     if (e.originalEvent) moved = true;
   });
   map.on('moveend', save);
-  list.addEventListener('change', save);
-  window.addEventListener('ad:change', save);
+  list.addEventListener('change', save, { signal: map.signal });
+  window.addEventListener('ad:change', save, { signal: map.signal });
+  map.signal.addEventListener('abort', () => clearTimeout(timer));
   tools.onChange(save);
   save();
   return { current, readShare, writeShare };

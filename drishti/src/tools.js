@@ -6,6 +6,8 @@
 // The numbers come from src/analysis.js, which the MCP server shares.
 import { loadJSON } from './data.js';
 import { esc } from './ui.js';
+import { icon } from './icons.js';
+import { flyTo } from './fly.js';
 import { readPlace, nearby, areaSummary, viewSummary, circle, polygonFrom, pincodeRows, bboxOf, KIND_LABELS } from './analysis.js';
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -17,14 +19,16 @@ const rows = (list) => `<table class="kv">${list.map(([k, v]) => `<tr><td>${esc(
 export function setupTools(map, ui, layers) {
   const panel = document.getElementById('tools');
   const bar = document.getElementById('tool-bar');
-  const features = layers.districts.features;
+  const places = layers.districts.rows;
+  // The full borders are only needed to measure things, so they load on first use.
+  const loadFeatures = () => loadJSON('districts.geojson').then((d) => d.features);
   let mode = null; // 'nearby', 'draw' or null
   let radius = 5;
   let corners = [];
   let near = null; // last Nearby centre
   let shape = null; // last finished shape (list of corners)
   let pinShown = null; // pincode opened from search
-  window.addEventListener('ad:change', () => (pinShown = null)); // moving on elsewhere forgets it
+  window.addEventListener('ad:change', () => (pinShown = null), { signal: map.signal }); // moving on elsewhere forgets it
   const listeners = new Set();
   const changed = () => listeners.forEach((fn) => fn());
 
@@ -48,16 +52,9 @@ export function setupTools(map, ui, layers) {
   const pointsFor = (box) => Promise.all(statesNear(box).filter((s) => Object.values(s.counts).some((c) => c > 0)).map((s) => loadJSON(`states/${s.slug}/points.json`).catch(() => null))).then((l) => l.filter(Boolean));
 
   // ---- the panel buttons and the bar on the map ----
-  panel.innerHTML = `
-    <div class="tool-row" role="group" aria-label="Tools">
-      <button type="button" data-tool="nearby">Nearby</button>
-      <button type="button" data-tool="draw">Draw an area</button>
-      <button type="button" data-tool="inspect">Inspect view</button>
-      <button type="button" data-tool="share">Copy link</button>
-    </div>
-    <p class="note" id="tool-note">Tools work on the map of India. Your location, if you use it, stays in your browser.</p>`;
-  const note = panel.querySelector('#tool-note');
-  const say = (t) => (note.textContent = t);
+  panel.innerHTML = [['nearby', 'near', 'Nearby'], ['draw', 'draw', 'Draw an area'], ['inspect', 'view', 'What is in view']]
+    .map(([id, pic, label]) => `<button type="button" data-tool="${id}">${icon(pic)}<span>${label}</span></button>`).join('');
+  const say = ui.toast;
 
   function setMode(m) {
     mode = m;
@@ -65,6 +62,7 @@ export function setupTools(map, ui, layers) {
     document.body.classList.toggle('tool-on', !!m); // the bar takes the title card's place
     panel.querySelectorAll('button[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === m));
     map.getCanvas().style.cursor = m ? 'crosshair' : '';
+    if (m) ui.aside();
     if (m === 'draw') map.doubleClickZoom.disable();
     else map.doubleClickZoom.enable();
     drawBar();
@@ -94,7 +92,7 @@ export function setupTools(map, ui, layers) {
     if (ev.target.tagName !== 'SELECT') return;
     radius = Number(ev.target.value);
     if (near) runNearby(near);
-  });
+  }, { signal: map.signal });
   bar.addEventListener('click', (ev) => {
     const act = ev.target.closest('button[data-act]')?.dataset.act;
     if (act === 'done') setMode(null);
@@ -109,13 +107,12 @@ export function setupTools(map, ui, layers) {
       clearDrawing();
       setMode(null);
     }
-  });
+  }, { signal: map.signal });
 
   panel.addEventListener('click', (ev) => {
     const t = ev.target.closest('button[data-tool]')?.dataset.tool;
     if (!t) return;
     if (t === 'inspect') return inspect();
-    if (t === 'share') return copyLink();
     if (mode === t) return setMode(null);
     if (t === 'draw') {
       corners = [];
@@ -124,6 +121,10 @@ export function setupTools(map, ui, layers) {
     }
     setMode(t);
     say(t === 'nearby' ? 'Tap anywhere in India. Pick the distance on the bar at the top of the map.' : 'Tap the map to place corners. Double-tap or press Finish to close the shape.');
+  }, { signal: map.signal });
+  map.signal.addEventListener('abort', () => {
+    setMode(null);
+    panel.innerHTML = '';
   });
 
   map.on('click', (e) => {
@@ -153,10 +154,10 @@ export function setupTools(map, ui, layers) {
     near = pt;
     setShape([circle(pt, radius)]);
     setDots([pt]);
-    if (fly) map.flyTo({ center: pt, zoom: Math.max(map.getZoom(), radius <= 2 ? 12 : radius <= 5 ? 11 : 9.5), essential: true });
+    if (fly) flyTo(map, { center: pt, zoom: Math.max(map.getZoom(), radius <= 2 ? 12 : radius <= 5 ? 11 : 9.5) });
     ui.showDetail(`Within ${radius} km`, '<p class="note">Counting...</p>');
     const box = bboxOf(circle(pt, radius));
-    const [points, pinList] = await Promise.all([pointsFor(box), loadPins()]);
+    const [points, pinList, features] = await Promise.all([pointsFor(box), loadPins(), loadFeatures()]);
     const r = nearby(pt, radius, { points, pins: pinList, features });
     const d = r.district;
     if (d && (!layers.state || layers.state.slug !== d.slug)) await layers.pickState(d.slug, { fly: false });
@@ -204,7 +205,7 @@ export function setupTools(map, ui, layers) {
     setShape([geom]);
     setDots([]);
     ui.showDetail('Your area', '<p class="note">Adding up...</p>');
-    const [points, pinList] = await Promise.all([pointsFor(bboxOf(geom)), loadPins()]);
+    const [points, pinList, features] = await Promise.all([pointsFor(bboxOf(geom)), loadPins(), loadFeatures()]);
     const r = areaSummary(geom, { features, points, pins: pinList });
     layers.clearDistrict();
     const govDots = points.some((p) => (p.gov || []).length);
@@ -229,7 +230,7 @@ export function setupTools(map, ui, layers) {
   // ---- Inspect the view ----
   function inspect() {
     const b = map.getBounds();
-    const v = viewSummary([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], features);
+    const v = viewSummary([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], places.map((properties) => ({ properties })));
     if (!v.districts) {
       ui.showDetail('In view', '<p class="note">No district centres are in view. Zoom out or move the map over India.</p>');
       return v;
@@ -255,43 +256,32 @@ export function setupTools(map, ui, layers) {
     if (ev.target.closest('button[data-act=clear-shape]')) {
       shape = null;
       clearDrawing();
-      document.getElementById('detail-section').hidden = true;
+      ui.hideDetail();
       changed();
     }
-  });
-
-  // ---- Copy link ----
-  async function copyLink() {
-    const url = window.location.href;
-    try {
-      await navigator.clipboard.writeText(url);
-      say('Link copied. It opens this same view.');
-    } catch {
-      say(`Copy this link: ${url}`);
-    }
-  }
+  }, { signal: map.signal });
 
   // ---- Search (called from the box at the top) ----
   async function goTo(text) {
-    const place = readPlace(text, { districts: features.map((f) => f.properties), states: layers.meta.states });
+    const place = readPlace(text, { districts: places, states: layers.meta.states });
     if (!place) return null;
     if (place.kind === 'state') {
       await layers.pickState(place.slug);
-      return `<p>Showing <strong>${esc(place.label)}</strong>.</p>`;
+      return true;
     }
     if (place.kind === 'district') {
       layers.showDistrict(place.lgd);
-      return `<p>Showing <strong>${esc(place.label)}</strong>. Details are open below.</p>`;
+      return true;
     }
     if (place.kind === 'point') {
       await runNearby([place.lon, place.lat], { fly: true });
-      return `<p>Showing ${esc(place.label)} with what is within ${radius} km.</p>`;
+      return true;
     }
     const pin = (await loadPins()).find((p) => p.pincode === place.pincode);
     if (!pin) return `<p>Pincode ${esc(place.pincode)} is not in the pincode boundaries this map uses.</p>`;
     await layers.pickState(pin.state, { fly: false });
     layers.setLevel('pincode');
-    map.flyTo({ center: [pin.lon, pin.lat], zoom: 11, essential: true });
+    flyTo(map, { center: [pin.lon, pin.lat], zoom: 11 });
     setShape([]);
     setDots([[pin.lon, pin.lat]]);
     const d = layers.districts.byLgd.get(pin.district_lgd);
@@ -306,7 +296,7 @@ export function setupTools(map, ui, layers) {
     near = null;
     pinShown = pin.pincode;
     changed();
-    return `<p>Showing pincode <strong>${esc(pin.pincode)}</strong> (${esc(pin.office)}).</p>`;
+    return true;
   }
 
   return {

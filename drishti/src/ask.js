@@ -16,18 +16,14 @@ const EXAMPLES = [
 
 const fmt = (v) => (v == null ? 'n/a' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }));
 
-export function setupAsk(ui, layers, tools = null, country = null) {
-  const form = document.getElementById('ask');
-  const input = document.getElementById('ask-input');
-  form.hidden = false;
-  window.dispatchEvent(new Event('resize')); // header height changed
-  const districts = layers.districts.features.map((f) => f.properties);
+// Plain questions about India, read by the rules in askRules.js. The search
+// box (search.js) sends anything here that is not a place in its list.
+export function setupAsk(ui, layers, tools, signal) {
+  const districts = layers.districts.rows;
   const find = (name, state) => districts.find((x) => x.name === name && (!state || x.state === state)) || districts.find((x) => x.name === name);
 
   async function answer(question) {
-    // A country, pincode, place name or coordinates: fly there (Search).
-    const toCountry = country ? country(question) : null;
-    if (toCountry) return toCountry;
+    // A pincode, place name or coordinates: fly there.
     const found = tools ? await tools.goTo(question) : null;
     if (found) return found;
     const plan = parseQuestion(question, districts, layers.state ? layers.state.name : null);
@@ -80,23 +76,19 @@ export function setupAsk(ui, layers, tools = null, country = null) {
 
   async function run(question) {
     if (!question.trim()) return;
-    ui.showAnswer('<p class="note">Thinking...</p>');
-    ui.showAnswer(await answer(question));
+    const slow = setTimeout(() => ui.showAnswer('<p class="note">Looking...</p>'), 350);
+    const a = await answer(question);
+    clearTimeout(slow);
+    if (a === true) ui.hideAnswer(); // it opened a place, which speaks for itself
+    else ui.showAnswer(a);
   }
 
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    run(input.value);
-  });
   document.getElementById('answer').addEventListener('click', (ev) => {
     const d = ev.target.closest('button[data-lgd]')?.dataset.lgd;
     const a = ev.target.closest('button[data-ask]')?.dataset.ask;
     if (d) layers.showDistrict(Number(d));
-    if (a) {
-      input.value = a;
-      run(a);
-    }
-  });
+    if (a) run(a);
+  }, { signal });
   return { run, answer };
 }
 

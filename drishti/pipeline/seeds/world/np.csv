@@ -1,4 +1,4 @@
-# National Statistics Office (formerly Central Bureau of Statistics), Nepal, National Population and Housing Census 2021, population by province (censusnepal.cbs.gov.np/results/population). The 7 add up to the census total of 29,164,578
+# National Statistics Office (formerly Central Bureau of Statistics), Nepal, National Population and Housing Census 2021, population by province (read from the table on Wikipedia, which cites censusnepal.cbs.gov.np/results/population; the official page did not load when checked in December 2026). The 7 add up to the census total of 29,164,578
 id,name,people,year
 NP-P1,Koshi,4961412,2021
 NP-P2,Madhesh,6114600,2021

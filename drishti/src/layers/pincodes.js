@@ -13,7 +13,7 @@ export function pincodeLayer(map, ui) {
   const byPin = new Map();
   let c = mapColors();
 
-  map.addSource('pincodes', { type: 'geojson', data: EMPTY, promoteId: 'pincode' });
+  map.addSource('pincodes', { type: 'geojson', data: EMPTY, promoteId: 'pincode', maxzoom: 11 });
   // More outlets is better (green). Pincodes with no outlet on record are grey:
   // OpenStreetMap misses many shops, so 'none mapped' is not the same as 'none'.
   const fill = () => { const r = [...c.scale].reverse(); return ['match', ['coalesce', ['feature-state', 'cls'], -1], 0, r[1], 1, r[2], 2, r[3], 3, r[4], 4, r[4], c.noData]; };
@@ -23,11 +23,13 @@ export function pincodeLayer(map, ui) {
     c = mapColors();
     map.setPaintProperty('pincodes-fill', 'fill-color', fill());
     map.setPaintProperty('pincodes-line', 'line-color', c.districtLine);
-  });
+  }, map.signal);
 
   async function load() {
     if (!slug || loaded === slug) return;
+    const want = slug;
     const fc = await loadJSON(`states/${slug}/pincodes.geojson`);
+    if (map.closed || want !== slug) return; // moved on while it loaded
     byPin.clear();
     fc.features.forEach((f) => byPin.set(f.properties.pincode, f.properties));
     map.getSource('pincodes').setData(fc);
@@ -60,6 +62,7 @@ export function pincodeLayer(map, ui) {
       shown = on;
       if (on) {
         await load();
+        if (map.closed || !shown) return;
         legend();
       }
       for (const id of ['pincodes-fill', 'pincodes-line']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');

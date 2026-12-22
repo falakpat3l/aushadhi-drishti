@@ -105,3 +105,8 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 
 ## Version 1.2.3
 - Changed `drishti/src/data.js` (shared downloads and a preload that starts them all at once), `src/main.js`, `src/countries.js` (prefetch on hover or tap, shorter flight, quicker arrival), `src/layers/basemap.js`, `src/map.js` (shorter zoom), `src/style.css` (shorter fades), `package.json`, CHANGELOG
+
+## Version 1.3.0
+- Added `drishti/src/scene.js` (one country on the globe: fades in, fades out, cleans up), `src/fly.js` (camera moves), `src/search.js` (the search box), `src/icons.js`, `pipeline/light.py` (numbers and borders in separate files)
+- Rewrote `drishti/index.html`, `src/style.css`, `src/main.js`, `src/map.js`, `src/countries.js`, `src/ui.js`, `src/data.js`, `src/credits.js`
+- Changed `src/world.js`, `src/tools.js`, `src/share.js`, `src/ask.js`, `src/medicine.js`, `src/insights.js`, `src/theme.js`, `src/catalog.json`, `src/layers/*.js`, `pipeline/build.py`, `pipeline/seeds/world/np.csv`, `tests/phase_checks.py`, `package.json`, README, CHANGELOG, DATA_SOURCES, `docs/HOW_THE_CODE_WORKS.md`, screenshots

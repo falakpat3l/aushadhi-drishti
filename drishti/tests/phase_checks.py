@@ -50,6 +50,7 @@ def medicine_panel(page, name):
     p2.wait_for_function("window.__ad && window.__ad.ready", timeout=30000)
     p2.evaluate("window.__ad.ui.open()")
     p2.wait_for_timeout(400)
+    p2.evaluate("document.getElementById('medicine-section').open = true")
     assert p2.query_selector_all(".timeline span"), "Phase 4: timeline bars missing"
     p2.check("input[data-layer=alerts]")
     p2.click(".timeline span >> nth=1")
@@ -100,16 +101,16 @@ def world_view(page, name):
     p2.route("**/*", stub_outside)
     p2.goto(page.url.split("?")[0] + "?country=nz", wait_until="networkidle")
     p2.wait_for_function("window.__ad && window.__ad.ready", timeout=30000)
-    assert p2.get_attribute(".cpick-chips button[aria-pressed=true]", "data-code") == "nz", "country not marked in the picker"
+    assert p2.evaluate("document.body.dataset.country") == "nz", "country not marked as open"
     assert "New Zealand" in p2.inner_text("#crumbs"), "country title missing"
     assert p2.inner_text("#ranking").count("\n") >= 3, "country ranking missing"
     p2.screenshot(path=f"docs/images/{name}-nz.png")
-    # The country search finds another country and offers it.
-    p2.evaluate("window.__ad.ui.open()")
-    p2.fill("#cpick-q", "sri")
-    p2.wait_for_selector("#cpick-list li[role=option]", timeout=5000)
-    assert "Sri Lanka" in p2.inner_text("#cpick-list"), "country search did not find Sri Lanka"
+    # The search finds another country and offers it.
+    p2.fill("#ask-input", "sri")
+    p2.wait_for_selector("#search-list li[role=option]", timeout=5000)
+    assert "Sri Lanka" in p2.inner_text("#search-list"), "country search did not find Sri Lanka"
     p2.screenshot(path=f"docs/images/{name}-country-search.png")
+    p2.keyboard.press("Escape")
     p2.close()
     assert not errors, "; ".join(errors)
 
@@ -164,4 +165,40 @@ def tools_check(page, name):
     assert not errors, "; ".join(errors)
 
 
-STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view), ("tools", tools_check)]
+def one_globe(page, name):
+    """Version 1.3: countries open on the same globe, with no page load, and clean up after themselves."""
+    p2 = page.context.browser.new_page(viewport=page.viewport_size)
+    errors = []
+    p2.on("pageerror", lambda e: errors.append(str(e)))
+    p2.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    from browser_check import stub_outside
+    p2.route("**/*", stub_outside)
+    p2.goto(page.url.split("?")[0], wait_until="networkidle")
+    ready = "window.__ad && window.__ad.ready"
+    p2.wait_for_function(ready, timeout=30000)
+    p2.evaluate("window.__mark = 'same page'")
+    layers = "() => window.__ad.map.getStyle().layers.map(l => l.id).sort().join()"
+    before = p2.evaluate(layers)
+    p2.fill("#ask-input", "new zealand")
+    p2.press("#ask-input", "Enter")
+    p2.wait_for_function("document.body.dataset.country === 'nz' && " + ready, timeout=20000)
+    assert "New Zealand" in p2.inner_text("#crumbs h1"), "the title did not change"
+    assert "country=nz" in p2.url, "the address did not change"
+    ids = p2.evaluate(layers)
+    assert "w-fill" in ids and "districts-fill" not in ids, f"India was not cleared away: {ids}"
+    # Changing your mind quickly: only the last pick opens.
+    p2.evaluate("() => { window.__ad.show('au'); window.__ad.show(''); window.__ad.show('nz'); window.__ad.show('au'); }")
+    p2.wait_for_function(ready, timeout=20000)
+    assert "Australia" in p2.inner_text("#crumbs h1"), "the last country picked should be the one that opens"
+    # The back button returns to India on the same page, with everything working.
+    p2.evaluate("window.__ad.show('')")
+    p2.wait_for_function(ready, timeout=20000)
+    assert p2.evaluate(layers) == before, "coming back to India should give the same layers as the first visit"
+    p2.go_back()
+    p2.wait_for_function("document.body.dataset.country === 'au' && " + ready, timeout=20000)
+    assert p2.evaluate("window.__mark") == "same page", "a country change reloaded the page"
+    p2.close()
+    assert not errors, "; ".join(errors)
+
+
+STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view), ("tools", tools_check), ("one globe", one_globe)]

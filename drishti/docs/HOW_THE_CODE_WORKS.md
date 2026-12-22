@@ -13,9 +13,9 @@ Run `python3 pipeline/build.py`. It does this, top to bottom:
 5. **Health centres** (`sources/health.py`) and **OpenStreetMap** pharmacies and hospitals (`sources/osm.py`): each dot is placed in its district and pincode by position. Pharmacy names are never kept.
 6. **Gap score** (`insights.py`): turns each measure into a rank from 0 to 100 and mixes them (explained in `docs/gap-score.md`).
 7. **Medicines** (`medicines.py`): CDSCO alert counts, NPPA prices, and the brand list from anukalpa.
-8. **Write** small files to `public/data/`: `districts.geojson`, `states.geojson`, one folder per state (`states/<state>/points.json`, `pincodes.geojson`), and `meta.json` (which sources worked).
+8. **Write** small files to `public/data/`: `districts.geojson`, `states.geojson`, light copies of both for the page (`light.py`: numbers in `districts.json`, borders in `districts-map.geojson`), one folder per state (`states/<state>/points.json`, `pincodes.geojson`), and `meta.json` (which sources worked).
 
-Other countries (Singapore, New Zealand) are built by `pipeline/world.py` into `public/data/world/`, and drawn by `src/world.js` when the page address ends in `?country=sg` or `?country=nz`.
+Other countries are built by `pipeline/world.py` into `public/data/world/`, and drawn by `src/world.js` when the page address ends in `?country=sg` or `?country=nz`.
 
 The background map of India (`public/basemap/`) is made once by `pipeline/basemap.py` from the Survey of India outline.
 
@@ -23,11 +23,15 @@ The background map of India (`public/basemap/`) is made once by `pipeline/basema
 
 | File | What it does |
 |---|---|
-| `src/main.js` | Starts everything: theme, panel, map, layers, ask box |
-| `src/map.js` | Creates the flat map (MapLibre), sets zoom limits and gestures, fits views |
-| `src/countries.js` | The country search, the flight between countries, and the grey world underneath (country list: `src/catalog.json`) |
+| `src/main.js` | Starts everything, and opens a country: old one fades out, camera flies, data arrives, new one fades in. No page load |
+| `src/map.js` | Creates the globe (MapLibre), its glow, gestures and zoom buttons. There is one globe for the whole visit |
+| `src/scene.js` | One open country. Remembers every layer and listener it adds, so it can fade and be cleared away in one go |
+| `src/fly.js` | Camera moves, and how much of the screen the panel covers |
+| `src/countries.js` | The plain world underneath and the country dots you can tap (country list: `src/catalog.json`) |
+| `src/search.js` | The search box: countries, states, districts, pincodes, and questions about India |
+| `src/data.js` | Downloads each file once. Border shapes go straight to the map's background worker |
 | `src/theme.js` | Light and dark mode, and every map colour for each |
-| `src/ui.js` | Opens and closes the panel; shows details and answers |
+| `src/ui.js` | The panel (a sheet you can drag on phones), its title and key numbers, details and answers |
 | `src/layers/basemap.js` | Draws India, state lines, neighbours and place names |
 | `src/layers/states.js` | State shapes and their colours |
 | `src/layers/districts.js` | District shapes, their colours, and the legend |

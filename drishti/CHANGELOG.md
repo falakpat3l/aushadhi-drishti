@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+One globe, and a new look.
+- Countries now open on the same globe with no page load. The camera makes one continuous flight, the old country fades out as you leave, and the new one fades in on the way down. The back button and changing your mind mid-flight both work.
+- Lighter to draw: border shapes are read in the background so the globe does not stutter, the India page needs about 120 KB before its numbers show instead of about 1 MB, dots and state shapes load only when switched on, and nothing blurs or resizes while the globe moves.
+- New layout: the globe fills the screen. One search box finds countries, states, districts and pincodes and takes questions. The place, its key numbers, the colour key and the ranking sit in one panel, which is a sheet you can drag on phones. Tools are buttons along the top.
+- The globe has a soft glow, a night sky in the dark theme, a longer glide after a flick, and a button to see it whole.
+- Fixed: countries still coming soon could be tapped on the globe and failed to open; neighbours were named twice; rough outlines showed over district borders up close.
+- The credits stay on the map as one line, with every source one tap away.
+- Corrected the source note for Nepal: its census figures were read from Wikipedia's copy of the official table, not from the official site itself.
+
 ## 1.2.3
 - Faster: every data file a page needs now starts downloading at once, while the map engine starts, instead of one after another. India's map is ready in about half the time (in tests, 1.7 s instead of 3 s on a computer and 1.6 s instead of 4.6 s on a slow phone).
 - Faster country switch: the files for a country start downloading as soon as you point at it or tap it, the flight is shorter, and the new country zooms in as soon as its data is drawn instead of waiting for the whole background map. A switch now takes about 3.5 s instead of 6 s in tests, less on a real phone or computer.
@@ -9,7 +19,7 @@
 - The data build can now use an official pharmacy count by region where there are no reliable map locations.
 
 ## 1.2.1
-- Population for the new countries now comes from each country's own statistics office, not Wikidata (whose query service does not allow automated fetches in its robots.txt, so 1.2.0 could not read it): US Census Bureau (2025), Statistics Canada (October 2026), Statistics Bureau of Japan (Census 2020), UK Office for National Statistics (mid-2025, England's 9 regions plus Scotland, Wales and Northern Ireland), Department of Statistics Malaysia (2023), Sri Lanka Department of Census and Statistics (Census 2024), Nepal National Statistics Office (Census 2021), Bangladesh Bureau of Statistics (Census 2022), Saudi GASTAT (Census 2022), Qatar PSA (Census 2020), Kuwait CSB and PACI (Census 2021), Oman NCSI (2023) and Bahrain iGA (Census 2020). Each table sits in `pipeline/seeds/world/` with its source on the first line, and the map credits it. Every table was checked against the country's published national total.
+- Population for the new countries now comes from each country's own statistics office, not Wikidata (whose query service does not allow automated fetches in its robots.txt, so 1.2.0 could not read it): US Census Bureau (2025), Statistics Canada (October 2026), Statistics Bureau of Japan (Census 2020), UK Office for National Statistics (mid-2025, England's 9 regions plus Scotland, Wales and Northern Ireland), Department of Statistics Malaysia (2023), Sri Lanka Department of Census and Statistics (Census 2024), Nepal National Statistics Office (Census 2021), Bangladesh Bureau of Statistics (Census 2022), Saudi GASTAT (Census 2022), Qatar PSA (Census 2020), Kuwait CSB and PACI (Census 2021), Oman NCSI (2023) and Bahrain iGA (Census 2020). Each table sits in `pipeline/seeds/world/` with its source on the first line, and the map credits it. The tables were checked against published national totals, except Malaysia's, where none was at hand; Kuwait leaves out 4,578 people with no governorate stated, and Bangladesh adds up to one more from rounding.
 - Bangladesh, Nepal, Qatar and Bahrain use their current regions (8 divisions, 7 provinces, 8 municipalities, 4 governorates) from geoBoundaries, since Natural Earth still has the older ones.
 - The United Arab Emirates stays as coming soon: no official population by emirate is published for all seven.
 - The OpenStreetMap downloads now try IPv4 first; the first weekly run failed with "Network is unreachable" on every Geofabrik file. The job also checks it can reach Geofabrik before starting.

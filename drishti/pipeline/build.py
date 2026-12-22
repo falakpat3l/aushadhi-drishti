@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import geo  # noqa: E402
 import insights  # noqa: E402
+import light  # noqa: E402
 import medicines  # noqa: E402
 from config import CACHE, OUT, PIPELINE, SIMPLIFY_DISTRICT, SIMPLIFY_PINCODE, URLS  # noqa: E402
 from fetch import Blocked, download, fetched_at  # noqa: E402
@@ -362,6 +363,7 @@ def main():
         "sources": status,
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=1))
+    light.write_light()  # the numbers and the borders apart, so the map opens faster
     print(f"Wrote {OUT}")
 
 

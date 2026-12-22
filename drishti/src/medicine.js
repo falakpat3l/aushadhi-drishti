@@ -12,8 +12,6 @@ export async function setupMedicines(map, ui) {
   alerts.counts = alerts.counts || [];
   alerts.months = alerts.months || [];
   alerts.sources = alerts.sources || [];
-  const section = document.getElementById('medicine-section');
-  section.hidden = false;
   addCredit('cdsco', 'Drug alerts: CDSCO');
   if (meds.prices.length) addCredit('nppa', 'Price caps: NPPA');
   addCredit('anukalpa', 'Brand to generic: <a href="https://falakpat3l.github.io/anukalpa/" target="_blank" rel="noopener">anukalpa</a> (DISB, CC BY 4.0)');
@@ -108,7 +106,7 @@ export async function setupMedicines(map, ui) {
     else return;
     drawTimeline();
     draw();
-  });
+  }, { signal: map.signal });
   drawTimeline();
   draw();
 
@@ -120,7 +118,7 @@ export async function setupMedicines(map, ui) {
     ev.preventDefault();
     out.innerHTML = '<p class="note">Looking up...</p>';
     out.innerHTML = await checkMedicine(input.value, meds, alerts);
-  });
+  }, { signal: map.signal });
 
   return {
     count: alerts.counts.reduce((t, c) => t + c[3], 0),
