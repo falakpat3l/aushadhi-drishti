@@ -15,6 +15,9 @@
   --on-accent: #ffffff;
   --tint: #e2f1ee;
   --saffron: #b95a0c;
+  --maker: #0b8a78;
+  --seller: #c26a12;
+  --mover: #3f6fd0;
   --up: #2f7fc1;
   --down: #d4553d;
   --lift: 0 1px 2px rgba(23, 45, 42, 0.14), 0 6px 22px rgba(23, 45, 42, 0.13);
@@ -36,6 +39,9 @@
   --on-accent: #07211d;
   --tint: #1c3a36;
   --saffron: #f0a25a;
+  --maker: #2aa190;
+  --seller: #c9752a;
+  --mover: #5b8ae6;
   --up: #4a94d8;
   --down: #e45b44;
   --lift: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 26px rgba(0, 0, 0, 0.45);
@@ -221,10 +227,64 @@ table.kv td small { display: block; color: var(--soft); font-size: 12.5px; font-
 button.plain, .line-form button { height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 14px; }
 
 /* World trade: lists, small charts */
-@media (min-width: 761px) and (max-width: 1440px) {
-  #tools button[data-view] svg { display: none; }
-  #tools button[data-view] { padding: 0 14px; }
-}
+/* The board: the globe in the middle, everything else around it */
+.tile { margin: 0 0 22px; }
+.panel .tile h3, .tile h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 6px; font-size: 15px; line-height: 1.35; font-weight: 600; }
+.tile h3 { white-space: nowrap; }
+.tile h3 small { color: var(--soft); font-size: 12px; font-weight: 400; text-align: right; }
+.tile h4 { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.tile h4:first-child { margin-top: 2px; }
+.tile h4 i { width: 9px; height: 9px; border-radius: 50%; }
+.tile .note { margin: 6px 0 0; font-size: 12px; }
+/* Lists on the board: one line each, so as much as possible is in sight */
+.tile .rows button { min-height: 33px; padding: 3px 10px; gap: 9px; font-size: 14px; }
+.tile .rows .who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .rows .who small { display: inline; margin-left: 7px; font-size: 12px; }
+.tile .rows .num { display: flex; align-items: baseline; justify-content: flex-end; min-width: 0; }
+.tile .rows .num .delta { justify-content: flex-end; width: 51px; }
+.tile .rows .spark { width: 46px; height: 18px; }
+.headline .delta { white-space: nowrap; }
+.pinit { flex: none; height: 24px; padding: 0 10px; border: 0; border-radius: 12px; background: var(--well); color: var(--accent); font-size: 12px; font-weight: 500; }
+.pinit:hover { background: var(--line); }
+.pinit.on { background: var(--tint); }
+.tile select { height: 32px; margin-bottom: 4px; border-radius: 9px; font-size: 13px; padding-left: 10px; }
+.to { color: var(--soft); font-weight: 400; }
+.news { list-style: none; margin: 0 -10px; padding: 0; }
+.news button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; font-size: 14px; line-height: 1.4; }
+.news button:not(:disabled):hover { background: var(--well); }
+.news button:disabled { cursor: default; }
+.headline { display: flex; }
+.headline button { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; padding: 8px 10px 8px 12px; border: 0; background: none; text-align: left; border-radius: 12px; color: var(--ink); }
+.headline button + button { border-left: 1px solid var(--line); border-radius: 0; }
+.headline button:not(:disabled):hover { background: var(--well); }
+.headline button:disabled { cursor: default; }
+.headline small { color: var(--soft); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.headline b { font-size: 16px; line-height: 1.25; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.panel .headline { flex-wrap: wrap; margin: 0 -8px 20px; gap: 6px; }
+.panel .headline button { flex: 1 1 30%; min-width: 98px; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--well); }
+body[data-country='trade'] .rank.calm button::before { content: attr(data-n); }
+
+body.board { --panel-w: 330px; }
+#board { display: contents; }
+#board[hidden] { display: none; }
+#board-top, #board-right .tile, #board-bottom .tile { background: var(--card); box-shadow: var(--lift); }
+#board-top { position: fixed; z-index: 4; top: 76px; left: calc(var(--panel-w) + 2 * var(--gap) + 22px); right: calc(330px + 2 * var(--gap)); border-radius: 16px; padding: 3px; }
+body.board:not(.panel-open) #board-top { left: 48px; }
+#board-right { position: fixed; z-index: 4; top: 76px; right: var(--gap); bottom: 242px; width: 330px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+#board-bottom { position: fixed; z-index: 4; left: calc(var(--panel-w) + 2 * var(--gap)); right: var(--gap); bottom: var(--gap); height: 214px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+body.board:not(.panel-open) #board-bottom { left: var(--gap); }
+#board .tile { display: flex; flex-direction: column; min-height: 0; margin: 0; border-radius: 16px; padding: 12px 0 0; }
+#board .tile h3 { flex: none; padding: 0 14px; font-size: 14px; }
+#board .tile-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#board .tile .chart { margin: 24px auto 0; max-width: 320px; }
+
+body.board .rank button { padding: 5px 10px 11px; font-size: 14px; }
+body.board .rank i { bottom: 4px; }
+body.board .head p { font-size: 15px; }
+body.board .head h1 { font-size: 30px; }
+body.board .controls { right: calc(330px + 2 * var(--gap)); bottom: 272px; }
+body.board .credits { right: calc(330px + 2 * var(--gap)); bottom: 238px; }
+body.board .toast { bottom: 260px; }
 .panel h3.first { margin-top: 0; }
 .panel h3 .link { float: right; font-size: 13px; font-weight: 500; }
 .rows { list-style: none; margin: 0 -10px 10px; padding: 0; }

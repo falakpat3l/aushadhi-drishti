@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+World trade is now one dashboard instead of five views.
+- Everything is on the globe at once: sea routes, ports, medicine flows and company head offices, over countries coloured by medicine trade or logistics. Buttons along the top hide or show each one.
+- Around it on a computer: the headline numbers, what stands out in plain words, all 28 sea routes, 40 company results, the busiest ports, medicine trade by country, the biggest medicine flows, supply strain and logistics. On a phone they follow each other in one scroll.
+- Tapping anything opens its card without leaving the page.
+
 ## 1.4.1
 - World trade: shipping, medicine trade and the US companies now load. In 1.4.0 one shipping request was wrongly put, and two sites refused GitHub's machines.
 - Medicine trade now comes straight from UN Comtrade, which already has 2025. A checked copy of the medicine trade and company filings is kept in the project for weeks when a source does not answer.

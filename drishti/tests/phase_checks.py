@@ -203,7 +203,7 @@ def one_globe(page, name):
 
 
 def trade_view(page, name):
-    """Version 1.4: World trade opens on the same globe, every view works, and the way back is clean."""
+    """Version 1.5: World trade is one dashboard on the same globe: every part is there, cards open, and the way back is clean."""
     p2 = page.context.browser.new_page(viewport=page.viewport_size)
     errors = []
     p2.on("pageerror", lambda e: errors.append(str(e)))
@@ -219,32 +219,45 @@ def trade_view(page, name):
     p2.wait_for_function("document.body.dataset.country === 'trade' && " + ready, timeout=20000)
     assert "World trade" in p2.inner_text("#crumbs h1"), "World trade did not open"
     have = p2.evaluate("() => Object.entries(window.__ad.trade.data).filter(([, v]) => v).map(([k]) => k)")
-    p2.wait_for_timeout(1500)
+    p2.wait_for_timeout(2500)
     p2.screenshot(path=f"docs/images/{name}-trade.png")
-    for tab, title, part in (("shipping", "Shipping", "ships"), ("medicines", "Medicine trade", "meds"), ("companies", "Company results", "firms"), ("logistics", "Logistics", "bank")):
-        p2.evaluate("(t) => window.__ad.trade.show(t)", tab)
-        assert title in p2.inner_text("#crumbs h1"), f"{tab} view did not open"
-        assert f"tab={tab}" in p2.url, f"{tab} is not in the address"
-        rows = p2.eval_on_selector_all("#layer-list button[data-pick]", "b => b.length")
-        assert rows >= 5 if part in have else "could not be read" in p2.inner_text("#layer-list"), f"{tab}: list missing"
+    parts = {"routes": "ships", "ports": "ships", "firms": "firms", "meds": "meds", "pairs": "meds", "bank": "bank"}
+    big = page.viewport_size["width"] >= 1240
+    assert p2.evaluate("document.body.classList.contains('board')") == big, "the full board belongs on big screens only"
+    for sec, part in parts.items():
+        box = p2.query_selector(f".tile[data-sec={sec}]")
+        assert box and box.is_visible(), f"{sec} is not on the page"
+        right = box.bounding_box()
+        assert right["x"] + right["width"] <= page.viewport_size["width"] + 1, f"{sec} runs off the screen"
+        rows = len(box.query_selector_all("button[data-pick]"))
+        assert rows >= 5 if part in have else "could not be read" in box.inner_text(), f"{sec}: list missing"
         if part in have:
-            p2.click("#layer-list button[data-pick] >> nth=0")
+            box.query_selector("button[data-pick]").evaluate("b => b.click()")
             p2.wait_for_selector("#detail-section:not([hidden])", timeout=5000)
-            assert "pick=" in p2.url, f"{tab}: the open card is not in the address"
             text = p2.inner_text("#detail")
-            assert "undefined" not in text and "NaN" not in text, f"{tab}: a figure is broken"
-    # A shared link opens the same card.
-    link, title = p2.url, p2.inner_text("#detail-title") if have else ""
-    if have:
+            assert text and "undefined" not in text and "NaN" not in text, f"{sec}: a figure is broken"
+            assert "pick=" in p2.url, f"{sec}: the open card is not in the address"
+    # Switches hide and show what is on the globe; the measure recolours it.
+    vis = "() => window.__ad.map.getLayoutProperty('t-ports', 'visibility')"
+    p2.evaluate("document.querySelector('[data-show=ports]').click()")
+    assert p2.evaluate(vis) == "none", "the Ports switch did nothing"
+    p2.evaluate("document.querySelector('[data-show=ports]').click()")
+    assert p2.evaluate(vis) == "visible", "Ports did not come back"
+    if "bank" in have:
+        p2.evaluate("() => { const s = document.querySelector('[data-measure=bank]'); s.value = 'air'; s.dispatchEvent(new Event('change', { bubbles: true })); }")
+        assert "air cargo" in p2.inner_text("#legend").lower(), "the map did not take the new measure"
+    if have:  # a shared link opens the same card
+        link, title = p2.url, p2.inner_text("#detail-title")
         p2.goto(link, wait_until="networkidle")
         p2.wait_for_function(ready, timeout=30000)
         assert p2.inner_text("#detail-title") == title, "a shared link did not open the same card"
         p2.fill("#ask-input", "india")
         assert "India: trade" in p2.inner_text("#search-list"), "search does not find a country's trade"
         p2.keyboard.press("Escape")
-    p2.click("#trade-open")
+    p2.evaluate("document.querySelector('#trade-open').click()")
     p2.wait_for_function("document.body.dataset.country === 'in' && " + ready, timeout=20000)
     assert p2.evaluate(layers) == before, "World trade was not cleared away"
+    assert not p2.is_visible("#board") and not p2.query_selector(".headline"), "the board stayed behind"
     p2.close()
     assert not errors, "; ".join(errors)
 

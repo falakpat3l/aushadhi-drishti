@@ -30,6 +30,9 @@ export function framePadding() {
     return { top: 124, left: 18, right: 18, bottom: Math.round(sheet) + 18 };
   }
   const open = document.body.classList.contains('panel-open');
+  if (document.body.classList.contains('board')) { // World trade: lists on both sides and below
+    return { top: 146, left: open ? (panel?.offsetWidth || 340) + 40 : 40, right: 372, bottom: 262 };
+  }
   return { top: 84, left: open ? (panel?.offsetWidth || 380) + 48 : 48, right: 72, bottom: 64 };
 }
 

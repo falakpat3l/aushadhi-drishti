@@ -118,3 +118,6 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 ## Version 1.4.1
 - Added `drishti/pipeline/seeds/trade/medicines.json` and `filings.json` (checked copies)
 - Changed `pipeline/trade.py`, `pipeline/fetch.py`, `src/trade.js`, `tests/test_trade.py`, `package.json`, CHANGELOG, DATA_SOURCES
+
+## Version 1.5.0
+- Changed `src/trade.js` (one dashboard), `src/style.css`, `index.html`, `src/main.js`, `src/fly.js`, `tests/phase_checks.py`, `public/llms.txt`, `docs/HOW_THE_CODE_WORKS.md`, `package.json`, CHANGELOG

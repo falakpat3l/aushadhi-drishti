@@ -1,6 +1,7 @@
 // World trade: ships, medicine trade, company results and logistics on the
 // same globe. Data comes from pipeline/trade.py (public/data/trade/).
-// Five views share one map; every number says which period it is for.
+// One dashboard: everything is on the globe at once, with the lists and charts
+// around it (on phones, in one scroll). Every number says which period it is for.
 import { fetchJSON, loadJSON } from './data.js';
 import { mapColors, currentTheme, onThemeChange } from './theme.js';
 import { classBreaks, classOf } from './layers/districts.js';
@@ -11,30 +12,35 @@ import { addCredit } from './credits.js';
 import { COUNTRIES, goToCountry } from './countries.js';
 import { icon } from './icons.js';
 
-export const TRADE = { code: 'trade', name: 'World trade', center: [62, 18] };
-export const VIEWS = [
-  ['overview', 'Overview', 'grid', [62, 18]],
-  ['shipping', 'Shipping', 'trade', [72, 16]],
-  ['medicines', 'Medicines', 'pill', [-32, 28]],
-  ['companies', 'Companies', 'firm', [-36, 28]],
-  ['logistics', 'Logistics', 'truck', [50, 18]],
+export const TRADE = { code: 'trade', name: 'World trade', center: [48, 20] };
+export const WIDE = '(min-width: 1240px) and (min-height: 620px)'; // room for the full board around the globe
+// What can be on the globe. All of it is, until a button switches it off.
+const LAYERS = [
+  ['ships', 'Sea routes', 'trade', ['t-pass', 't-pass-name']],
+  ['ports', 'Ports', 'pin', ['t-ports']],
+  ['flows', 'Medicine flows', 'pill', ['t-flows']],
+  ['firms', 'Companies', 'firm', ['t-firms', 't-firm-name']],
 ];
 const COLORS = {
   light: { steps: ['#d5ebe5', '#a5d4c9', '#6cb7a8', '#2f9384', '#0a6357'], down: '#d4553d', flat: '#7f8b88', up: '#2f7fc1', flow: '#c26a12', port: '#46605c', maker: '#0b8a78', seller: '#c26a12', mover: '#3f6fd0', ring: '#ffffff' },
-  dark: { steps: ['#1f3a38', '#24584f', '#2f7d6f', '#4aa896', '#84d6c5'], down: '#e45b44', flat: '#8b959b', up: '#4a94d8', flow: '#f0a93f', port: '#9db5b0', maker: '#2aa190', seller: '#c9752a', mover: '#5b8ae6', ring: '#0e1f2a' },
+  dark: { steps: ['#1d3533', '#214a44', '#28645a', '#338073', '#4aa593'], down: '#e45b44', flat: '#8b959b', up: '#4a94d8', flow: '#f0a93f', port: '#9db5b0', maker: '#2aa190', seller: '#c9752a', mover: '#5b8ae6', ring: '#0e1f2a' },
 };
 const GROUPS = { maker: 'Medicine makers', seller: 'Distributors', mover: 'Shipping and delivery' };
+// Ways to colour the countries. tile says which list on the board shows it.
 const MEASURES = {
-  lpi: { label: 'Logistics score (1 to 5)', title: 'How easily do goods move?', fmt: (v) => v.toFixed(1), about: 'World Bank Logistics Performance Index: customs, roads and ports, tracking and arriving on time' },
-  boxes: { label: 'Containers through its ports', title: 'How many shipping containers pass through?', fmt: (v) => big(v), about: 'Counted as 20 foot containers a year, World Bank and UNCTAD' },
-  air: { label: 'Air cargo', title: 'How much cargo flies?', fmt: (v) => `${big(v * 1e6)} tonne-km`, about: 'Tonnes times kilometres in a year, by airlines registered there, World Bank and ICAO' },
-  calls: { label: 'Ships calling at its ports', title: 'Where do ships call most?', fmt: (v) => v.toLocaleString('en-GB'), about: 'Port calls in four weeks, IMF PortWatch' },
+  x: { tile: 'meds', label: 'Medicine sold abroad', fmt: (v) => cash(v) },
+  m: { tile: 'meds', label: 'Medicine bought abroad', fmt: (v) => cash(v) },
+  lpi: { tile: 'bank', label: 'Logistics score, 1 to 5', fmt: (v) => v.toFixed(1), about: 'World Bank: customs, roads and ports, arriving on time' },
+  boxes: { tile: 'bank', label: 'Containers through ports', fmt: (v) => big(v), about: '20 foot containers a year, World Bank' },
+  air: { tile: 'bank', label: 'Air cargo, tonne-km', fmt: (v) => big(v * 1e6), about: 'Tonnes times kilometres a year, World Bank' },
+  calls: { tile: 'bank', label: 'Ships calling, 4 weeks', fmt: (v) => v.toLocaleString('en-GB'), about: 'IMF PortWatch' },
 };
 const LANDMARKS = ['Malacca Strait', 'Dover Strait', 'Cape of Good Hope', 'Gibraltar Strait', 'Bab el-Mandeb Strait']; // named even when zoomed out
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const trim = (x) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString('en-GB');
 const big = (v) => (v >= 1e12 ? `${trim(v / 1e12)} trillion` : v >= 1e9 ? `${trim(v / 1e9)} billion` : v >= 1e6 ? `${trim(v / 1e6)} million` : v >= 1e4 ? `${trim(v / 1e3)}k` : Math.round(v).toLocaleString('en-GB'));
 const money = (m) => (m == null ? 'n/a' : `${m < 0 ? 'minus ' : ''}$${big(Math.abs(m) * 1e6)}`); // from million dollars
+const cash = (m) => (m == null ? 'n/a' : m >= 1e6 ? `$${trim(m / 1e6)}tn` : m >= 1e3 ? `$${trim(m / 1e3)}bn` : `$${trim(m)}m`); // the same, short, for lists
 const own = (m, cur) => (m == null ? 'n/a' : cur === 'INR' ? `Rs ${Math.round(m / 10).toLocaleString('en-IN')} crore` : cur === 'USD' ? money(m) : `${m < 0 ? 'minus ' : ''}${cur} ${big(Math.abs(m) * 1e6)}`);
 const date = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 const month = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
@@ -73,6 +79,7 @@ export async function startTrade(map, ui, start = {}) {
   const [ships, meds, firms, bank] = await Promise.all(['shipping', 'medicines', 'companies', 'logistics'].map((n) => (meta.ready.includes(n) ? loadJSON(`trade/${n}.json`) : null)));
   const land = new Map(shapes.features.map((f) => [f.properties.id, { ...f.properties, n: f.id }]));
   const nameOf = (iso) => land.get(iso)?.name || iso;
+  const nick = (iso) => ({ USA: 'US', GBR: 'UK', ARE: 'UAE' })[iso] || nameOf(iso); // for lists
   const passages = ships?.passages || [];
   const companies = firms?.companies || [];
   const ports = (ships?.ports || []).map(([name, iso, x, y, calls, ago, boxes, tankers, inn, out]) => ({ name, iso, at: [x, y], calls, ago, boxes, tankers, inn, out }));
@@ -82,10 +89,9 @@ export async function startTrade(map, ui, start = {}) {
   telling.push(...passages.filter((p) => ['Suez Canal', 'Panama Canal'].includes(p.name) && !telling.includes(p)));
   let c = mapColors();
   let k = COLORS[currentTheme()];
-  let view = VIEWS.some((v) => v[0] === start.tab) ? start.tab : 'overview';
-  let side = 'x'; // medicines: x sells, m buys
-  let measure = 'lpi';
-  let group = 'maker';
+  const on = { ships: true, ports: true, flows: true, firms: true };
+  let measure = meds ? 'x' : 'lpi'; // what the countries are coloured by
+  const shown = { meds: 'x', bank: 'lpi' }; // what each list compares
   let picked = null; // what the details card is about
   const el = (id) => document.getElementById(id);
 
@@ -99,16 +105,16 @@ export async function startTrade(map, ui, start = {}) {
   map.addSource('t-flows', { type: 'geojson', data: fc([]) });
   map.addLayer({ id: 't-flows', type: 'line', source: 't-flows', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': k.flow, 'line-width': ['get', 'w'], 'line-opacity': 0.62 } });
   map.addSource('t-ports', { type: 'geojson', data: fc(ports.map((p, i) => point(p.at, { i, calls: p.calls }))) });
-  map.addLayer({ id: 't-ports', type: 'circle', source: 't-ports', layout: { visibility: 'none' }, paint: { 'circle-color': k.port, 'circle-opacity': 0.75, 'circle-stroke-color': k.ring, 'circle-stroke-width': 0.8, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 1.2, ['*', 0.075, ['sqrt', ['get', 'calls']]]], 6, ['+', 3, ['*', 0.2, ['sqrt', ['get', 'calls']]]]] } });
+  map.addLayer({ id: 't-ports', type: 'circle', source: 't-ports', paint: { 'circle-color': k.port, 'circle-opacity': 0.75, 'circle-stroke-color': k.ring, 'circle-stroke-width': 0.8, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 1.2, ['*', 0.075, ['sqrt', ['get', 'calls']]]], 6, ['+', 3, ['*', 0.2, ['sqrt', ['get', 'calls']]]]] } });
   map.addSource('t-pass', { type: 'geojson', data: fc(passages.map((p, i) => point(p.at, { i, name: p.name, ships: p.ships, change: p.change, said: `${p.name}\n${perDay(p.ships)} a day`, lead: telling.includes(p) || (!isPhone() && LANDMARKS.includes(p.name)), rank: telling.includes(p) ? 0 : i + 1 }))) });
   map.addLayer({ id: 't-pass', type: 'circle', source: 't-pass', paint: { 'circle-color': tone('change'), 'circle-radius': ['+', 5, ['*', 0.62, ['sqrt', ['get', 'ships']]]], 'circle-opacity': 0.92, 'circle-stroke-color': k.ring, 'circle-stroke-width': 2 } });
   map.addSource('t-firms', { type: 'geojson', data: fc(companies.map((f, i) => point(f.at, { i, name: f.name, group: f.group, usd: f.usd || 0 }))) });
-  map.addLayer({ id: 't-firms', type: 'circle', source: 't-firms', layout: { visibility: 'none', 'circle-sort-key': ['-', 0, ['get', 'usd']] }, paint: { 'circle-color': ['match', ['get', 'group'], 'maker', k.maker, 'seller', k.seller, k.mover], 'circle-radius': ['+', 4, ['*', 0.045, ['sqrt', ['get', 'usd']]]], 'circle-opacity': 0.9, 'circle-stroke-color': k.ring, 'circle-stroke-width': 2 } });
+  map.addLayer({ id: 't-firms', type: 'circle', source: 't-firms', layout: { 'circle-sort-key': ['-', 0, ['get', 'usd']] }, paint: { 'circle-color': ['match', ['get', 'group'], 'maker', k.maker, 'seller', k.seller, k.mover], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 2.5, ['*', 0.022, ['sqrt', ['get', 'usd']]]], 4, ['+', 4, ['*', 0.045, ['sqrt', ['get', 'usd']]]]], 'circle-opacity': 0.9, 'circle-stroke-color': k.ring, 'circle-stroke-width': 2 } });
   const text = () => ({ 'text-color': c.label, 'text-halo-color': c.labelHalo, 'text-halo-width': 1.6 });
   map.addSource('t-names', { type: 'geojson', data: fc([]) });
   map.addLayer({ id: 't-names', type: 'symbol', source: 't-names', layout: { 'text-field': ['get', 'name'], 'text-font': ['NotoSans-Medium'], 'text-size': 12, 'text-padding': 5, 'text-max-width': 8, 'symbol-sort-key': ['get', 'rank'] }, paint: text() });
   map.addLayer({ id: 't-pass-name', type: 'symbol', source: 't-pass', filter: ['any', ['get', 'lead'], ['>=', ['zoom'], 2]], layout: { 'text-field': ['get', 'said'], 'text-font': ['NotoSans-Medium'], 'text-size': 11.5, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 1.15, 'text-justify': 'auto', 'text-padding': 6, 'symbol-sort-key': ['get', 'rank'] }, paint: text() });
-  map.addLayer({ id: 't-firm-name', type: 'symbol', source: 't-firms', layout: { visibility: 'none', 'text-field': ['get', 'name'], 'text-font': ['NotoSans-Medium'], 'text-size': 11.5, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 1, 'text-justify': 'auto', 'text-padding': 4, 'symbol-sort-key': ['-', 0, ['get', 'usd']] }, paint: text() });
+  map.addLayer({ id: 't-firm-name', type: 'symbol', source: 't-firms', minzoom: 2.6, layout: { 'text-field': ['get', 'name'], 'text-font': ['NotoSans-Medium'], 'text-size': 11.5, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 1, 'text-justify': 'auto', 'text-padding': 4, 'symbol-sort-key': ['-', 0, ['get', 'usd']] }, paint: text() });
   const vis = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
 
   function flows(rows, most = 60) {
@@ -127,135 +133,90 @@ export async function startTrade(map, ui, start = {}) {
     return { breaks, vals: [...vals.values()].filter((v) => v != null), top };
   }
 
-  // ---------- pieces of the panel ----------
+  const valueOf = (m) => (iso) => (m === 'x' || m === 'm' ? meds?.countries[iso]?.[m].at(-1) || null : m === 'calls' ? ships?.by_country[iso]?.[0] ?? null : bank?.measures[m][iso]?.[0] ?? null);
+  const ranked = (m) => [...land.keys()].map((iso) => [iso, valueOf(m)(iso)]).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]);
+  const placeIn = (rows, iso) => 1 + rows.filter(([, v]) => v > (rows.find(([i]) => i === iso)?.[1] ?? Infinity)).length;
+
+  // ---------- pieces of the board ----------
   const row = (kind, id, name, sub, mid, value, change) => `<li><button type="button" data-pick="${kind}:${esc(id)}"><span class="who">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${mid || ''}<span class="num"><b>${esc(value)}</b>${change || ''}</span></button></li>`;
   const list = (rows) => `<ul class="rows">${rows.join('')}</ul>`;
   const recent36 = (p) => Object.values(p.months).slice(-36);
-  const passRow = (p) => row('passage', p.id, p.name, '', spark(recent36(p)), `${perDay(p.ships)} a day`, moved(p.change));
-  const firmRow = (f) => row('firm', f.id, f.name, f.country === 'IND' ? 'India' : nameOf(f.country), f.run.length > 2 ? spark(f.run.map((r) => r[1])) : '', f.usd == null ? own(f.sales, f.currency) : money(f.usd), moved(f.change));
-  const bar = (rows, kind, fmt) => {
-    const max = Math.max(...rows.map((r) => r[1]), 1e-9);
-    return `<ol class="rank calm">${rows.map(([iso, v]) => `<li><button type="button" data-pick="${kind}:${esc(iso)}"><span class="who">${esc(nameOf(iso))}</span><b>${esc(fmt(v))}</b><i style="--v:${Math.max(1.5, (100 * v) / max).toFixed(1)}%"></i></button></li>`).join('')}</ol>`;
-  };
-  const more = (to, label) => `<button type="button" class="link" data-view="${to}">${esc(label)}</button>`;
+  const passRow = (p) => row('passage', p.id, p.name, '', spark(recent36(p)), perDay(p.ships), moved(p.change));
+  const firmRow = (f) => row('firm', f.id, f.name, nick(f.country), f.run.length > 2 ? spark(f.run.map((r) => r[1])) : '', f.usd == null ? own(f.sales, f.currency) : cash(f.usd), moved(f.change));
   const gone = (what) => `<p class="hint">${esc(what)} could not be read from its source this week. It is tried again every Monday.</p>`;
-  function missing(what) {
-    shade(null);
-    flows([]);
-    ui.head({ path: [['World trade', 'overview']], title: what });
-    ui.legend.innerHTML = '';
-    return gone(what);
-  }
-  const key = (title, html, source) => {
-    ui.legend.innerHTML = `<div class="legend-title">${esc(title)}</div>${html}<div class="source">${esc(source)}</div>`;
-  };
-  const ramp = ({ breaks, vals }, fmt) => `<div class="ramp">${k.steps.map((s) => `<span style="background:${s}"></span>`).join('')}</div><div class="ends"><span>${vals.length ? esc(fmt(Math.min(...vals))) : ''}</span><span>${breaks.length ? esc(fmt(Math.max(...vals))) : ''}</span></div>`;
-  const dots = (rows) => `<div class="dots">${rows.map(([color, label]) => `<span><i style="background:${color}"></i>${esc(label)}</span>`).join('')}</div>`;
-  const period = () => `Four weeks to ${date(ships.to)}, against the same weeks a year before. Source: IMF PortWatch`;
-  const passKey = () => key('Ships passing each day', dots([[k.down, 'Down over 10%'], [k.flat, 'Little change'], [k.up, 'Up over 10%']]), period());
-
-  const strain = (v) => (v > 1 ? 'well above normal' : v > 0.25 ? 'above normal' : v < -1 ? 'well below normal' : v < -0.25 ? 'below normal' : 'close to normal');
-  function pressure(host) {
-    const pts = Object.entries(ships?.pressure || {});
-    if (!host || pts.length < 2) return;
-    chart(host, { points: pts.map(([m, v]) => [month(`${m}-01`), v]), fmt: (v) => v.toFixed(2), title: 'Supply chain pressure by month', ticks: yearTicks(pts) });
-  }
   const yearTicks = (pts) => Object.fromEntries(pts.map(([m], i) => [i, m]).filter(([, m]) => m.endsWith('-01') && Number(m.slice(0, 4)) % 2 === 0).map(([i, m]) => [i, m.slice(0, 4)]));
+  const strain = (v) => (v > 1 ? 'well above normal' : v > 0.25 ? 'above normal' : v < -1 ? 'well below normal' : v < -0.25 ? 'below normal' : 'close to normal');
+  const pct = (a, b) => (b ? (100 * (a - b)) / b : null);
+  const sellers = ranked('x');
+  const buyers = ranked('m');
+  const rankOf = (iso, side) => placeIn(side === 'x' ? sellers : buyers, iso);
+  const gauge = Object.entries(ships?.pressure || {});
+  const india = meds?.countries.IND;
 
-  // ---------- the five views ----------
-  const makers = () => companies.filter((f) => f.group === 'maker');
-  const draw = {
-    overview() {
-      shade(null);
-      flows(meds?.flows || [], 25);
-      const suez = passages.find((p) => p.name === 'Suez Canal');
-      const stats = [];
-      if (meds) stats.push([`Medicine traded (${year})`, money(meds.world.at(-1))]);
-      if (suez) stats.push(['Suez ships a day', perDay(suez.ships)]);
-      if (companies.length) stats.push(['Companies', String(companies.length)]);
-      ui.head({ title: 'World trade', sub: 'What is moving, and who makes the medicine', stats });
-      if (ships) passKey();
-      else ui.legend.innerHTML = '';
-      const last = Object.entries(ships?.pressure || {}).at(-1);
-      const ind = meds?.countries.IND;
-      const best = bank && Object.entries(bank.measures.lpi).sort((a, b) => b[1][0] - a[1][0]);
-      return `
-        <h3 class="first">Sea routes that changed most ${more('shipping', 'All routes')}</h3>
-        ${ships ? list(telling.map(passRow)) : gone('Shipping')}
-        ${last ? `<h3>Pressure on supply chains</h3><p>${esc(month(`${last[0]}-01`))}: <strong>${last[1].toFixed(2)}</strong>, ${strain(last[1])}. Zero is normal; higher means more delay and cost.</p><div class="chart" id="t-pressure"></div>` : ''}
-        <h3>Biggest medicine makers, last quarter ${more('companies', 'All companies')}</h3>
-        ${companies.length ? list(makers().slice(0, 5).map(firmRow)) : gone('Company results')}
-        <h3>Medicine trade ${more('medicines', 'All countries')}</h3>
-        ${meds ? `${kv([['Traded between countries', `${money(meds.world.at(-1))} in ${year}`], ['Biggest seller', top1('x')], ['Biggest buyer', top1('m')], ...(ind ? [['India sells', `${money(ind.x.at(-1))} (number ${rankOf('IND', 'x')})`]] : [])])}` : gone('Medicine trade')}
-        <h3>Logistics ${more('logistics', 'All countries')}</h3>
-        ${best ? kv([['Best score', `${nameOf(best[0][0])}, ${best[0][1][0].toFixed(1)} of 5`], ...(bank.measures.lpi.IND ? [['India', `${bank.measures.lpi.IND[0].toFixed(1)} of 5 (number ${1 + best.filter(([, v]) => v[0] > bank.measures.lpi.IND[0]).length} of ${best.length})`]] : [])]) : gone('Logistics')}`;
-    },
-    shipping() {
-      shade(null);
-      flows([]);
-      if (!ships) return missing('Shipping');
-      const total = ports.reduce((a, p) => a + p.calls, 0);
-      ui.head({ path: [['World trade', 'overview']], title: 'Shipping', sub: 'Are ships getting through?', stats: [['Routes watched', String(passages.length)], ['Busiest ports', String(ports.length)], ['Their port calls', total.toLocaleString('en-GB')]] });
-      passKey();
-      return `
-        <h3 class="first">Key sea routes</h3>
-        <p class="note">Cargo ships and tankers passing each day. The small line shows the last three years.</p>
-        ${list(passages.map(passRow))}
-        <h3>Busiest ports</h3>
-        <p class="note">Ships calling in the four weeks to ${date(ships.ports_to)}.</p>
-        ${list(ports.slice(0, 15).map((p) => row('port', p.name, p.name, nameOf(p.iso), '', p.calls.toLocaleString('en-GB'), moved(p.ago ? (100 * (p.calls - p.ago)) / p.ago : null))))}
-        <p class="note">Counted from the position signals ships send out. Ships that switch theirs off are missed.</p>`;
-    },
-    medicines() {
-      if (!meds) return missing('Medicine trade');
-      const v = (iso) => meds.countries[iso]?.[side].at(-1) || null;
-      const s = shade(v);
-      flows(meds.flows);
-      ui.head({ path: [['World trade', 'overview']], title: 'Medicine trade', sub: 'Who sells medicine to whom?', stats: [[`Traded in ${year}`, money(meds.world.at(-1))], [`Since ${meds.years[0]}`, `${meds.growth >= 0 ? 'up' : 'down'} ${Math.round(Math.abs(meds.growth))}%`], ['Countries', String(Object.keys(meds.countries).length)]] });
-      key(`Medicines ${side === 'x' ? 'sold abroad' : 'bought from abroad'}, ${year}`, `${ramp(s, money)}${dots([[k.flow, 'The largest flows between two countries']])}`, 'Source: UN Comtrade, as each country reports it. Finished medicines, vaccines, blood products and dressings');
-      return `
-        <div class="seg" role="group" aria-label="Show"><button type="button" data-side="x" class="${side === 'x' ? 'on' : ''}">Sellers</button><button type="button" data-side="m" class="${side === 'm' ? 'on' : ''}">Buyers</button></div>
-        <h3>${side === 'x' ? 'Sell the most medicine abroad' : 'Buy the most medicine from abroad'}</h3>
-        ${bar(s.top.slice(0, 15), 'country', money)}
-        <p class="note">Tap any country for its buyers and suppliers. Ireland, Belgium and Switzerland rank high because large companies make or route medicine there. ${year} is the latest year nearly every large country has reported. Goods passing through a country can be counted there too.</p>`;
-    },
-    companies() {
-      shade(null);
-      flows([]);
-      if (!companies.length) return missing('Company results');
-      const rows = companies.filter((f) => f.group === group);
-      const up = rows.filter((f) => f.change > 0).length;
-      const newest = rows.reduce((a, f) => (f.end > a.end ? f : a));
-      ui.head({ path: [['World trade', 'overview']], title: 'Company results', sub: 'How did the big companies do last quarter?', stats: [['Latest quarter', quarter(newest.start, newest.end)], ['Growing', `${up} of ${rows.length}`]] });
-      key('Head offices, sized by sales', dots(Object.entries(GROUPS).map(([g, t]) => [k[g], t])), 'Sources: SEC filings and company reports');
-      return `
-        <div class="seg" role="group" aria-label="Kind of company">${[['maker', 'Makers'], ['seller', 'Distributors'], ['mover', 'Shipping']].map(([g, t]) => `<button type="button" data-group="${g}" class="${g === group ? 'on' : ''}">${t}</button>`).join('')}</div>
-        <h3>${GROUPS[group]} by sales</h3>
-        <p class="note">Sales in the latest quarter, in US dollars, and the change from the same quarter a year before in the company's own currency.</p>
-        ${list(rows.map(firmRow))}
-        <p class="note">Information only, not investment advice. Figures in other currencies are turned into dollars at the US Treasury rate for the end of the quarter.</p>`;
-    },
-    logistics() {
-      flows([]);
-      if (!bank) return missing('Logistics');
-      const m = MEASURES[measure];
-      const s = shade((iso) => (measure === 'calls' ? ships?.by_country[iso]?.[0] : bank.measures[measure][iso]?.[0]) ?? null);
-      const ind = s.top.findIndex(([iso]) => iso === 'IND');
-      ui.head({ path: [['World trade', 'overview']], title: 'Logistics', sub: m.title, stats: [['Top country', s.top.length ? nameOf(s.top[0][0]) : 'n/a'], ...(ind >= 0 ? [['India', m.fmt(s.top[ind][1])], ['India ranks', `${1 + s.top.filter(([, v]) => v > s.top[ind][1]).length} of ${s.top.length}`]] : [])] });
-      key(m.label, ramp(s, m.fmt), m.about);
-      return `
-        <div class="field"><label for="t-measure">Colour by</label><select id="t-measure">${Object.entries(MEASURES).filter(([id]) => id !== 'calls' || ships).map(([id, x]) => `<option value="${id}" ${id === measure ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></div>
-        <h3>Top 15</h3>
-        ${bar(s.top.slice(0, 15), 'country', m.fmt)}
-        <p class="note">${measure === 'calls' ? `Four weeks to ${date(ships.ports_to)}.` : 'The latest year each country has; the country card names the year.'}</p>`;
-    },
+  // Growth in the last year, among the countries that reported both years.
+  const both = Object.values(meds?.countries || {}).map((d) => d.x.slice(-2)).filter(([a, b]) => a > 0 && b > 0);
+  const lastYear = pct(both.reduce((t, [, b]) => t + b, 0), both.reduce((t, [a]) => t + a, 0));
+
+  // One line of the biggest numbers, over the globe.
+  function headline() {
+    const p = (n) => passages.find((q) => q.name === n);
+    const tile = (label, value, change, pickId) => `<button type="button" ${pickId ? `data-pick="${pickId}"` : 'disabled'}><small>${esc(label)}</small><b>${esc(value)}</b>${change || ''}</button>`;
+    const route = (n, label) => (p(n) ? tile(label, `${perDay(p(n).ships)} a day`, moved(p(n).change), `passage:${p(n).id}`) : '');
+    return [
+      route('Suez Canal', 'Suez'), route('Strait of Hormuz', 'Hormuz'), route('Panama Canal', 'Panama'),
+      gauge.length ? tile('Supply strain', gauge.at(-1)[1].toFixed(2), `<span class="delta">${strain(gauge.at(-1)[1])}</span>`) : '',
+      meds ? tile(`Medicine ${year}`, cash(meds.world.at(-1)), moved(lastYear)) : '',
+      india ? tile('India sells', cash(india.x.at(-1)), moved(pct(india.x.at(-1), india.x.at(-2))), 'country:IND') : '',
+    ].join('');
+  }
+  // What stands out, in plain words, worked out from the figures.
+  function standouts() {
+    const out = [];
+    const say = (id, html) => out.push(`<li><button type="button" ${id ? `data-pick="${id}"` : 'disabled'}>${html}</button></li>`);
+    const busy = passages.filter((p) => Math.max(p.ships, p.ago || 0) >= 25 && p.change != null).sort((a, b) => a.change - b.change);
+    if (busy.length) {
+      const [lo, hi] = [busy[0], busy.at(-1)];
+      say(`passage:${lo.id}`, `<b>${esc(lo.name)}</b> is down ${Math.round(-lo.change)}%: ${perDay(lo.ships)} ships a day, from ${perDay(lo.ago)} a year ago`);
+      say(`passage:${hi.id}`, `<b>${esc(hi.name)}</b> is up ${Math.round(hi.change)}%: ${perDay(hi.ships)} a day, from ${perDay(hi.ago)}`);
+    }
+    const f = companies.filter((x) => x.change != null).sort((a, b) => b.change - a.change);
+    if (f.length) {
+      say(`firm:${f[0].id}`, `<b>${esc(f[0].name)}</b> grew most: sales up ${Math.round(f[0].change)}% in a year`);
+      if (f.at(-1).change < 0) say(`firm:${f.at(-1).id}`, `<b>${esc(f.at(-1).name)}</b> fell most: sales down ${Math.abs(f.at(-1).change).toFixed(1)}%`);
+    }
+    if (meds) say('', `<b>Medicine trade</b> is ${meds.growth >= 0 ? 'up' : 'down'} ${Math.round(Math.abs(meds.growth))}% since ${meds.years[0]}`);
+    if (india) say('country:IND', `<b>India</b> is seller number ${rankOf('IND', 'x')} of medicine and buyer number ${rankOf('IND', 'm')}`);
+    if (gauge.length) say('', `<b>Supply chain strain</b> is ${strain(gauge.at(-1)[1])} (${esc(month(`${gauge.at(-1)[0]}-01`))})`);
+    return out.length ? `<ul class="news">${out.join('')}</ul>` : '';
+  }
+  // A ranked list of countries for one measure; India is always there.
+  function compare(tile) {
+    const m = shown[tile];
+    const rows = ranked(m);
+    const max = rows[0]?.[1] || 1;
+    const top = rows.slice(0, 12);
+    const ind = rows.find(([iso]) => iso === 'IND');
+    if (ind && !top.includes(ind)) top.push(ind);
+    const options = Object.entries(MEASURES).filter(([id, x]) => x.tile === tile && (id !== 'calls' || ships));
+    return `<select data-measure="${tile}" aria-label="Compare countries by">${options.map(([id, x]) => `<option value="${id}" ${id === m ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
+      <ol class="rank calm">${top.map(([iso, v]) => `<li value="${placeIn(rows, iso)}"><button type="button" data-n="${placeIn(rows, iso)}" data-pick="country:${iso}"><span class="who">${esc(nick(iso))}</span><b>${esc(MEASURES[m].fmt(v))}</b><i style="--v:${Math.max(1.5, (100 * v) / max).toFixed(1)}%"></i></button></li>`).join('')}</ol>
+      <p class="note">${esc(tile === 'meds' ? `${year}, as each country reports it. UN Comtrade` : MEASURES[m].about)}</p>`;
+  }
+  const onMap = (tile) => `<button type="button" class="pinit" data-colour="${tile}">Colour map</button>`;
+  // Every section of the board: [id, title, extra for the title, content]
+  const SECTIONS = {
+    news: ['What stands out', '', standouts],
+    routes: ['Key sea routes', ships ? `ships a day, to ${date(ships.to)}` : '', () => (ships ? `${list([...telling, ...passages.filter((p) => !telling.includes(p))].map(passRow))}<p class="note">Average over four weeks, with the change in a year. The line shows three years. Counted from ships' own position signals; ships that switch them off are missed. IMF PortWatch</p>` : gone('Shipping'))],
+    firms: ['Company results', companies.length ? quarter(companies[0].start, companies[0].end) : '', () => (companies.length ? `${Object.entries(GROUPS).map(([g, t]) => `<h4><i style="background:var(--${g})"></i>${t}</h4>${list(companies.filter((f) => f.group === g).map(firmRow))}`).join('')}<p class="note">Sales in the latest quarter and the change in a year. SEC filings and company reports. Not investment advice</p>` : gone('Company results'))],
+    ports: ['Busiest ports', 'ships in 4 weeks', () => (ports.length ? list(ports.slice(0, 25).map((p) => row('port', p.name, p.name, nick(p.iso), '', p.calls.toLocaleString('en-GB'), moved(pct(p.calls, p.ago))))) : gone('Ports'))],
+    meds: ['Medicine trade', onMap('meds'), () => (meds ? compare('meds') : gone('Medicine trade'))],
+    pairs: ['Medicine flows', String(year || ''), () => (meds ? `<ul class="rows">${meds.flows.slice(0, 25).map(([a, b, v]) => `<li><button type="button" data-pick="country:${a}"><span class="who">${esc(nick(a))} <span class="to">to</span> ${esc(nick(b))}</span><span class="num"><b>${esc(cash(v))}</b></span></button></li>`).join('')}</ul>` : gone('Medicine trade'))],
+    strain: ['Supply strain', gauge.length ? month(`${gauge.at(-1)[0]}-01`) : '', () => (gauge.length ? '<div class="chart" id="t-pressure"></div><p class="note">0 is normal; higher means more delay and cost. New York Fed</p>' : gone('Supply chain strain'))],
+    bank: ['Logistics', onMap('bank'), () => (bank ? compare('bank') : gone('Logistics'))],
   };
-  const sorted = (s) => Object.entries(meds.countries).sort((a, b) => b[1][s].at(-1) - a[1][s].at(-1));
-  const top1 = (s) => {
-    const [iso, d] = sorted(s)[0];
-    return `${nameOf(iso)}, ${money(d[s].at(-1))}`;
-  };
-  const rankOf = (iso, s) => 1 + sorted(s).findIndex(([i]) => i === iso);
+  // Where each one goes when there is room. Otherwise they all follow each other in the panel.
+  const ZONES = { panel: ['news', 'routes'], right: ['firms', 'ports'], bottom: ['meds', 'pairs', 'strain', 'bank'] };
+  const ORDER = ['news', 'routes', 'firms', 'meds', 'pairs', 'ports', 'strain', 'bank'];
 
   // ---------- details ----------
   function focus(iso) {
@@ -310,7 +271,7 @@ export async function startTrade(map, ui, start = {}) {
       const d = meds?.countries[iso];
       if (fly) near(p.at, 2.4);
       focus(iso);
-      if (d) flows([...d.to.map(([b, v]) => [iso, b, v]), ...d.from.map(([a, v]) => [a, iso, v])]);
+      if (d?.to.length || d?.from.length) flows([...d.to.map(([b, v]) => [iso, b, v]), ...d.from.map(([a, v]) => [a, iso, v])]);
       const b = (m) => bank?.measures[m][iso];
       const calls = ships?.by_country[iso];
       const here = companies.filter((f) => f.country === iso);
@@ -320,7 +281,7 @@ export async function startTrade(map, ui, start = {}) {
         ...(d ? [...[['x', 'sold abroad'], ['m', 'bought']].filter(([s]) => d[s].at(-1) >= 0.05).map(([s, t]) => [`Medicine ${t} (${year})`, `${money(d[s].at(-1))}, number ${rankOf(iso, s)}`])] : []),
         ...(b('lpi') ? [[`Logistics score (${b('lpi')[1]})`, `${b('lpi')[0].toFixed(1)} of 5`]] : []),
         ...(b('boxes') ? [[`Containers through its ports (${b('boxes')[1]})`, big(b('boxes')[0])]] : []),
-        ...(b('air') && b('air')[0] >= 1 ? [[`Air cargo (${b('air')[1]})`, MEASURES.air.fmt(b('air')[0])]] : []),
+        ...(b('air') && b('air')[0] >= 1 ? [[`Air cargo (${b('air')[1]})`, `${MEASURES.air.fmt(b('air')[0])} tonne-km`]] : []),
         ...(calls ? [['Ships calling, last four weeks', `${calls[0].toLocaleString('en-GB')}${calls[1] ? `, ${words((100 * (calls[0] - calls[1])) / calls[1])}` : ''}`]] : []),
       ];
       ui.showDetail(p.name, `${facts.length ? kv(facts) : '<p class="note">No trade figures for this place in these sources.</p>'}
@@ -340,70 +301,104 @@ export async function startTrade(map, ui, start = {}) {
     save();
     return !!picked;
   }
-  const redrawFlows = () => flows(view === 'medicines' || view === 'overview' ? meds?.flows || [] : [], view === 'overview' ? 25 : 60);
+  const redrawFlows = () => flows(meds?.flows || [], 45);
 
   // ---------- putting it together ----------
+  const board = el('board');
+  const wide = window.matchMedia(WIDE);
+  const nodes = Object.fromEntries(Object.entries(SECTIONS).map(([id, [title, extra, html]]) => {
+    const n = document.createElement('section');
+    n.className = 'tile';
+    n.dataset.sec = id;
+    n.innerHTML = `<h3>${esc(title)}${extra.startsWith('<') ? extra : `<small>${esc(extra)}</small>`}</h3><div class="tile-body">${html()}</div>`;
+    return [id, n];
+  }));
+  const top = document.createElement('div');
+  top.className = 'headline';
+  top.innerHTML = headline();
+
+  // Full board on a computer; one long scroll in the panel on anything smaller.
+  function arrange() {
+    const full = wide.matches;
+    document.body.classList.toggle('board', full);
+    board.hidden = !full;
+    ui.layerList.replaceChildren(...(full ? ZONES.panel : ORDER).map((id) => nodes[id]));
+    if (!full) el('legend-slot').before(top); // the numbers come first
+    else {
+      el('board-top').replaceChildren(top);
+      el('board-right').replaceChildren(...ZONES.right.map((id) => nodes[id]));
+      el('board-bottom').replaceChildren(...ZONES.bottom.map((id) => nodes[id]));
+    }
+  }
+  wide.addEventListener('change', () => {
+    arrange();
+    window.dispatchEvent(new Event('ad:room'));
+  }, { signal: map.signal });
+
   const tabs = el('tools');
-  tabs.setAttribute('aria-label', 'World trade views');
-  tabs.innerHTML = VIEWS.map(([id, name, pic]) => `<button type="button" data-view="${id}">${icon(pic)}<span>${name}</span></button>`).join('');
-  map.signal.addEventListener('abort', () => (tabs.innerHTML = ''));
+  tabs.setAttribute('aria-label', 'Show on the globe');
+  tabs.innerHTML = LAYERS.map(([id, name, pic]) => `<button type="button" data-show="${id}" class="on" aria-pressed="true">${icon(pic)}<span>${name}</span></button>`).join('');
+  map.signal.addEventListener('abort', () => {
+    tabs.innerHTML = '';
+    document.body.classList.remove('board');
+    board.hidden = true;
+    top.remove();
+    for (const z of board.children) z.replaceChildren();
+  });
 
   function save() {
     if (map.signal.aborted) return;
-    const q = new URLSearchParams({ view: 'trade', ...(view !== 'overview' ? { tab: view } : {}), ...(picked ? { pick: picked.join(':') } : {}) });
+    const q = new URLSearchParams({ view: 'trade', ...(picked ? { pick: picked.join(':') } : {}) });
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q.toString().replace(/%3A/g, ':')}`);
   }
-  function paint() {
-    ui.layerList.innerHTML = draw[view]();
-    ui.crumbs.querySelectorAll('button[data-go]').forEach((b) => (b.dataset.view = b.dataset.go));
-    vis('t-pass', view === 'overview' || view === 'shipping');
-    vis('t-pass-name', view === 'overview' || view === 'shipping');
-    vis('t-ports', view === 'shipping');
-    vis('t-firms', view === 'companies');
-    vis('t-firm-name', view === 'companies');
-    const only = ['==', ['get', 'group'], group];
-    map.setFilter('t-firm-name', only);
-    map.setPaintProperty('t-firms', 'circle-opacity', ['case', only, 0.92, 0.22]);
-    tabs.querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('on', b.dataset.view === view);
-      b.setAttribute('aria-pressed', String(b.dataset.view === view));
-      if (b.dataset.view === view) tabs.parentNode.scrollTo({ left: b.offsetLeft - 60, behavior: 'smooth' }); // phones: keep the open view's button in sight
+  // The colours of the countries, and the key that explains everything on the globe.
+  function colour() {
+    const m = MEASURES[measure];
+    const s = shade(valueOf(measure), 10);
+    board.parentNode.querySelectorAll('.pinit').forEach((b) => {
+      b.classList.toggle('on', m.tile === b.dataset.colour);
+      b.textContent = m.tile === b.dataset.colour ? 'On map' : 'Colour map';
     });
-    pressure(el('t-pressure'));
-    save();
+    const dot = (c1, label) => `<span><i style="background:${c1}"></i>${esc(label)}</span>`;
+    ui.legend.innerHTML = `<div class="legend-title">Countries: ${esc(m.label.toLowerCase())}</div>
+      <div class="ramp">${k.steps.map((x) => `<span style="background:${x}"></span>`).join('')}</div>
+      <div class="ends"><span>${s.vals.length ? esc(m.fmt(Math.min(...s.vals))) : ''}</span><span>${s.vals.length ? esc(m.fmt(Math.max(...s.vals))) : ''}</span></div>
+      <div class="dots">${dot(k.down, 'Route down over 10%')}${dot(k.flat, 'Little change')}${dot(k.up, 'Up over 10%')}${dot(k.flow, 'Medicine flow')}${dot(k.port, 'Port')}</div>`;
   }
-  function show(to, { fly = true } = {}) {
-    view = to;
-    picked = null;
-    focus(null);
-    ui.hideDetail();
-    paint();
-    el('panel-body').scrollTo({ top: 0 });
-    const [lng, lat] = VIEWS.find((v) => v[0] === to)[3];
-    if (fly) flyTo(map, globeView({ lng, lat }));
+  function drawCharts() {
+    const pts = gauge;
+    if (pts.length > 1 && el('t-pressure')) chart(el('t-pressure'), { points: pts.map(([m, v]) => [month(`${m}-01`), v]), fmt: (v) => v.toFixed(2), title: 'Supply chain strain by month', ticks: yearTicks(pts) });
+  }
+  function toggle(id) {
+    on[id] = !on[id];
+    for (const l of LAYERS.find((x) => x[0] === id)[3]) vis(l, on[id]);
+    const b = tabs.querySelector(`[data-show=${id}]`);
+    b.classList.toggle('on', on[id]);
+    b.setAttribute('aria-pressed', String(on[id]));
   }
   const clicks = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.view) show(b.dataset.view);
-    else if (b.dataset.pick) {
+    if (b.dataset.pick) {
       const i = b.dataset.pick.indexOf(':');
       pick(b.dataset.pick.slice(0, i), b.dataset.pick.slice(i + 1));
-    } else if (b.dataset.side) {
-      side = b.dataset.side;
-      paint();
-    } else if (b.dataset.group) {
-      group = b.dataset.group;
-      paint();
+    } else if (b.dataset.show) toggle(b.dataset.show);
+    else if (b.dataset.colour) {
+      measure = shown[b.dataset.colour];
+      colour();
     } else if (b.dataset.map != null) goToCountry(b.dataset.map);
   };
-  for (const host of [tabs, el('panel')]) host.addEventListener('click', clicks, { signal: map.signal });
-  ui.layerList.addEventListener('change', (e) => {
-    if (e.target.id !== 't-measure') return;
-    measure = e.target.value;
-    paint();
-    el('t-measure').focus();
-  }, { signal: map.signal });
+  const changes = (e) => {
+    const tile = e.target.dataset?.measure;
+    if (!tile) return;
+    measure = shown[tile] = e.target.value;
+    const body = nodes[tile].querySelector('.tile-body');
+    body.innerHTML = compare(tile);
+    body.querySelector('select').focus();
+    colour();
+  };
+  for (const host of [tabs, el('panel'), board]) host.addEventListener('click', clicks, { signal: map.signal });
+  for (const host of [el('panel'), board]) host.addEventListener('change', changes, { signal: map.signal });
   window.addEventListener('ad:detail-closed', () => {
     const was = picked;
     picked = null;
@@ -427,8 +422,8 @@ export async function startTrade(map, ui, start = {}) {
     const g = map.queryRenderedFeatures(at, { layers: ['t-fill'] })[0];
     if (!g) return null;
     const iso = g.properties.id;
-    const v = view === 'medicines' ? meds?.countries[iso] && money(meds.countries[iso][side].at(-1)) : view === 'logistics' ? (measure === 'calls' ? ships?.by_country[iso]?.[0] : bank?.measures[measure][iso]?.[0]) : null;
-    return ['country', iso, v == null || v === undefined ? nameOf(iso) : `${nameOf(iso)}: ${view === 'logistics' ? MEASURES[measure].fmt(v) : v}`];
+    const v = valueOf(measure)(iso);
+    return ['country', iso, v == null ? nameOf(iso) : `${nameOf(iso)}: ${MEASURES[measure].fmt(v)}`];
   }
   map.on('click', (e) => {
     const u = under(e.point);
@@ -472,7 +467,7 @@ export async function startTrade(map, ui, start = {}) {
     map.setPaintProperty('t-firms', 'circle-color', ['match', ['get', 'group'], 'maker', k.maker, 'seller', k.seller, k.mover]);
     for (const id of ['t-ports', 't-pass', 't-firms']) map.setPaintProperty(id, 'circle-stroke-color', k.ring);
     for (const id of ['t-names', 't-pass-name', 't-firm-name']) for (const [p, v] of Object.entries(text())) map.setPaintProperty(id, p, v);
-    paint();
+    colour();
   }, map.signal);
 
   el('soon').innerHTML = [
@@ -488,7 +483,12 @@ export async function startTrade(map, ui, start = {}) {
   if (bank) addCredit('t-wb', 'Logistics: World Bank, World Development Indicators (CC BY 4.0)');
   addCredit('t-land', 'Borders: Survey of India for India, Natural Earth elsewhere');
 
-  paint();
+  ui.head({ title: 'World trade', sub: 'Ships, medicine and money on the move', stats: [] });
+  arrange();
+  redrawFlows();
+  colour();
+  drawCharts();
+  save();
   if (start.pick) {
     const i = start.pick.indexOf(':');
     pick(start.pick.slice(0, i), start.pick.slice(i + 1));
@@ -498,19 +498,11 @@ export async function startTrade(map, ui, start = {}) {
   function find(q, norm) {
     const hit = (n) => norm(n).split(' ').some((w, i, all) => all.slice(i).join(' ').startsWith(q));
     return [
-      ...passages.filter((p) => hit(p.name)).slice(0, 3).map((p) => ({ pic: 'trade', label: p.name, sub: 'Sea route', run: () => go('shipping', 'passage', p.id) })),
-      ...companies.filter((f) => hit(f.name)).slice(0, 4).map((f) => ({ pic: 'firm', label: f.name, sub: GROUPS[f.group], run: () => go('companies', 'firm', f.id) })),
-      ...ports.filter((p) => hit(p.name)).slice(0, 3).map((p) => ({ pic: 'pin', label: p.name, sub: `Port, ${nameOf(p.iso)}`, run: () => go('shipping', 'port', p.name) })),
+      ...passages.filter((p) => hit(p.name)).slice(0, 3).map((p) => ({ pic: 'trade', label: p.name, sub: 'Sea route', run: () => pick('passage', p.id) })),
+      ...companies.filter((f) => hit(f.name)).slice(0, 4).map((f) => ({ pic: 'firm', label: f.name, sub: GROUPS[f.group], run: () => pick('firm', f.id) })),
+      ...ports.filter((p) => hit(p.name)).slice(0, 3).map((p) => ({ pic: 'pin', label: p.name, sub: `Port, ${nameOf(p.iso)}`, run: () => pick('port', p.name) })),
       ...[...land.values()].filter((p) => hit(p.name)).slice(0, 4).map((p) => ({ pic: 'globe', label: `${p.name}: trade`, sub: 'World trade', run: () => pick('country', p.id) })),
     ];
   }
-  function go(to, kind, id) {
-    if (view !== to && !(to === 'shipping' && kind === 'passage' && view === 'overview')) show(to, { fly: false });
-    if (kind === 'firm') {
-      group = companies.find((f) => f.id === id).group;
-      paint();
-    }
-    pick(kind, id);
-  }
-  return { show, pick, find, get view() { return view; }, data: { ships, meds, firms, bank } };
+  return { pick, find, toggle, data: { ships, meds, firms, bank } };
 }

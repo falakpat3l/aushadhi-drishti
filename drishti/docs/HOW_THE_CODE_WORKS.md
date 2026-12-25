@@ -42,7 +42,7 @@ The background map of India (`public/basemap/`) is made once by `pipeline/basema
 | `src/details.js` | The table shown when you open a district or pincode |
 | `src/medicine.js` | The medicine check and the drug alert layer |
 | `src/ask.js`, `src/askRules.js` | The "Ask" box: plain questions answered by simple rules |
-| `src/trade.js` | World trade: five views (overview, shipping, medicines, companies, logistics) on one map, with their lists and cards |
+| `src/trade.js` | World trade: one dashboard around the globe on a computer (`ZONES` says what goes where), one scroll on a phone (`ORDER`) |
 | `src/charts.js` | The small line and column charts in the cards |
 | `src/style.css` | All the looks |
 
