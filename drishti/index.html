@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>aushadhi-drishti</title>
-  <meta name="description" content="Where is medicine hard to reach? An open map of pharmacies and people in India and 18 other places, built only from public data." />
+  <meta name="description" content="Where is medicine hard to reach? An open map of pharmacies and people in India and 18 other places, with world shipping, medicine trade and company results, built only from public data." />
   <meta name="theme-color" content="#e9f1f4" />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <script>
@@ -19,6 +19,7 @@
   <main class="stage">
     <div id="map" aria-label="Globe"></div>
     <div id="hop-tip" class="hop-tip" aria-hidden="true"></div>
+    <div id="trade-tip" class="hop-tip" aria-hidden="true"></div>
     <div id="legend" class="legend"></div>
     <div id="tool-bar" class="tool-bar" role="toolbar" aria-label="Tool" hidden></div>
     <div id="toast" class="toast" role="status"></div>
@@ -45,6 +46,7 @@
     </form>
     <div class="chips">
       <div id="tools" class="chips-in" role="group" aria-label="Tools"></div>
+      <button id="trade-open" type="button"></button>
       <button id="share" type="button" data-icon="share"><span>Copy link</span></button>
     </div>
     <button id="theme-toggle" class="round" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="half" d="M12 4a8 8 0 0 1 0 16z"/></svg></button>
@@ -89,6 +91,7 @@
       <details class="more">
         <summary>About this map</summary>
         <p>Where would one more pharmacy or generic medicine store help most? This map answers that from public data only: official counts, censuses, government health centres and OpenStreetMap.</p>
+        <p>World trade adds what is around it: ships on the key sea routes, medicine sold between countries, company results and logistics.</p>
         <p>No personal data is stored or shown. Information only, not for treatment decisions.</p>
         <p><a href="https://github.com/falakpat3l/aushadhi-drishti" target="_blank" rel="noopener">Code and data sources</a></p>
       </details>

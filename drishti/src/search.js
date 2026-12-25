@@ -13,6 +13,7 @@ export function setupSearch(ui) {
   ready.then((s) => (live = s));
   let here = '';
   let india = null; // { layers, ask } while the map of India is open
+  let trade = null; // the World trade view, while it is open
   let rows = [];
   let active = -1;
 
@@ -21,6 +22,8 @@ export function setupSearch(ui) {
     sub: !live.has(k.code) ? 'coming soon' : k.code === here ? 'open now' : '',
     run: () => (k.code === here ? ui.open() : goToCountry(k.code)),
   });
+  const TRADE_WORDS = /^(world t|trade|ship|logist|pharma comp|compan|port|medicine t|quarter|supply)/;
+  const worldTrade = () => ({ pic: 'trade', label: 'World trade', sub: here === 'trade' ? 'open now' : 'ships, medicine, companies', code: 'trade', run: () => (here === 'trade' ? ui.open() : goToCountry('trade')) });
   const starts = (name, q) => norm(name).startsWith(q);
 
   function find() {
@@ -31,6 +34,7 @@ export function setupSearch(ui) {
       const groups = [...new Set(COUNTRIES.map((k) => k.group))];
       return {
         rows: [
+          worldTrade(),
           ...(last.length ? [{ head: 'Recent' }, ...last.map(country)] : []),
           ...groups.flatMap((g) => [{ head: g }, ...COUNTRIES.filter((k) => k.group === g).map(country).sort((a, b) => a.off - b.off)]),
         ],
@@ -38,6 +42,8 @@ export function setupSearch(ui) {
       };
     }
     const found = matchCountries(text).slice(0, 5).map(country);
+    if (TRADE_WORDS.test(q)) found.unshift(worldTrade());
+    if (trade) found.unshift(...trade.find(q, norm));
     if (india) {
       const { layers, ask } = india;
       if (/^\d{6}$/.test(text)) found.push({ pic: 'pin', label: `Pincode ${text}`, sub: 'India', run: () => ask.run(text) });
@@ -137,8 +143,9 @@ export function setupSearch(ui) {
   return {
     setPlace(code, ctx = null) {
       here = code;
-      india = ctx;
-      input.placeholder = code ? 'Search a country' : 'Search a place, pincode or country';
+      india = ctx?.layers ? ctx : null;
+      trade = ctx?.trade || null;
+      input.placeholder = code === 'trade' ? 'Search a company, port, route or country' : code ? 'Search a country' : 'Search a place, pincode or country';
     },
   };
 }

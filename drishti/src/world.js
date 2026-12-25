@@ -77,7 +77,10 @@ export async function startWorld(map, ui, code, startArea = null) {
 
   // Names: regions, then cities.
   const text = (k) => ({ 'text-color': k.label, 'text-halo-color': k.labelHalo, 'text-halo-width': 1.4 });
-  map.addSource('w-names', { type: 'geojson', data: { type: 'FeatureCollection', features: fc.features.map((f) => ({ type: 'Feature', properties: { name: f.properties.name }, geometry: { type: 'Point', coordinates: f.properties.label } })) } });
+  // The names match what is coloured: countries or regions.
+  const nameFor = (rows) => ({ type: 'FeatureCollection', features: rows.filter((p) => p.label).map((p) => ({ type: 'Feature', properties: { name: p.name }, geometry: { type: 'Point', coordinates: p.label } })) });
+  let named = groups ? 'group' : 'region';
+  map.addSource('w-names', { type: 'geojson', data: nameFor([...(groups ? byGroup : byId).values()]) });
   map.addLayer({ id: 'w-names', type: 'symbol', source: 'w-names', layout: { 'text-field': ['get', 'name'], 'text-font': ['NotoSans-Regular'], 'text-size': 12, 'text-max-width': 7 }, paint: text(c) });
 
   // Panel.
@@ -109,6 +112,8 @@ export async function startWorld(map, ui, code, startArea = null) {
     const pal = m.worse === 'low' ? [...c.scale].reverse() : c.scale;
     const showGroups = level === 'group';
     if (groups) {
+      if (named !== level) map.getSource('w-names').setData(nameFor([...(showGroups ? byGroup : byId).values()]));
+      named = level;
       map.setLayoutProperty('w-gfill', 'visibility', showGroups ? 'visible' : 'none');
       map.setLayoutProperty('w-fill', 'visibility', showGroups ? 'none' : 'visible');
       document.querySelectorAll('button[data-wlevel]').forEach((b) => b.classList.toggle('on', b.dataset.wlevel === level));

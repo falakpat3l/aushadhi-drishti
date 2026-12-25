@@ -1,35 +1,39 @@
 import './style.css';
 import { setupTheme } from './theme.js';
 import { createMap, setupControls } from './map.js';
-import { fitTo, calm, framePadding, globeView } from './fly.js';
+import { fitTo, flyTo, calm, framePadding, globeView } from './fly.js';
 import { setupPanel, sceneUi, esc } from './ui.js';
 import { openScene } from './scene.js';
 import { registerLayers } from './layers/index.js';
 import { setupAsk } from './ask.js';
 import { startWorld } from './world.js';
+import { startTrade, TRADE, VIEWS } from './trade.js';
 import { addWorld, countryBy, COUNTRIES, onGo, ready, remember } from './countries.js';
 import { setupTools } from './tools.js';
 import { setupShare } from './share.js';
 import { setupSearch } from './search.js';
 import { preload } from './data.js';
 import { clearCredits } from './credits.js';
-import { fillIcons } from './icons.js';
+import { fillIcons, icon } from './icons.js';
 
 fillIcons();
 setupTheme();
 const ui = setupPanel();
 const search = setupSearch(ui);
 
-// ?country=sg, ?country=bd and so on open another country; no country means India.
+// ?country=sg, ?country=bd and so on open another country; ?view=trade opens
+// World trade (tab= and pick= name the view and what is open in it); neither means India.
+const placeOf = (code) => (code === 'trade' ? TRADE : countryBy(code));
 function asked() {
   const q = new URLSearchParams(window.location.search);
+  if (q.get('view') === 'trade') return { code: 'trade', area: null, tab: q.get('tab'), pick: q.get('pick') };
   const code = q.get('country');
   return { code: COUNTRIES.some((k) => k.code && k.code === code) ? code : '', area: q.get('area') };
 }
 const first = asked();
 preload(first.code).catch(() => {}); // the data starts downloading while the map engine starts
 const shared = !first.code && ['state', 'district', 'pin', 'at', 'near', 'area'].some((k) => new URLSearchParams(window.location.search).has(k));
-const [lng, lat] = countryBy(first.code).center;
+const [lng, lat] = placeOf(first.code).center;
 const map = createMap(document.getElementById('map'), globeView({ lng: lng - 30, lat: lat * 0.6 }));
 setupControls(map);
 window.addEventListener('ad:room', () => map.easeTo({ padding: framePadding(), duration: calm() ? 0 : 360 }));
@@ -46,37 +50,52 @@ const grounded = new Promise((done) => map.once('load', done)).then(() => addWor
 let here = first.code;
 let scene = null; // the open country
 let clearing = Promise.resolve(); // the last country, on its way out
+let lastMap = first.code === 'trade' ? '' : first.code; // the pharmacy map to go back to
 let turn = 0; // goes up with every pick, so only the latest one opens
+
+// One button switches between the pharmacy maps and World trade.
+const swap = document.getElementById('trade-open');
+function tradeButton(on) {
+  swap.innerHTML = `${icon(on ? 'pin' : 'trade')}<span>${on ? 'Pharmacy map' : 'World trade'}</span>`;
+}
+swap.addEventListener('click', () => show(here === 'trade' ? lastMap : 'trade'));
 
 // Open a country on the globe. No page load: the camera flies while the old
 // country fades out, its data arrives, and the new one fades in on the way down.
-async function show(code, { area = null, push = true, animate = true, fit = true, then = null } = {}) {
+async function show(code, { area = null, push = true, animate = true, fit = true, then = null, tab = null, pick = null } = {}) {
   const mine = ++turn;
   here = code;
-  const to = countryBy(code);
+  const trade = code === 'trade';
+  const to = placeOf(code);
+  if (!trade) lastMap = code;
+  tradeButton(trade);
   const loading = preload(code);
   loading.catch(() => {});
   window.__ad.ready = false;
   document.body.dataset.country = code || 'in';
   document.title = `${to.name}: aushadhi-drishti`;
-  remember(code);
+  if (!trade) remember(code);
   search.setPlace(code);
   ui.busy(to.name);
   if (push) {
-    const q = new URLSearchParams(code ? { country: code, ...(area ? { area } : {}) } : {}).toString();
+    const q = new URLSearchParams(trade ? { view: 'trade', ...(tab ? { tab } : {}), ...(pick ? { pick } : {}) } : code ? { country: code, ...(area ? { area } : {}) } : {}).toString();
     window.history.pushState({ code, area }, '', window.location.pathname + (q ? `?${q}` : ''));
   }
   const old = scene;
   scene = null;
   if (old) clearing = Promise.all([clearing, old.fadeOut()]).then(() => old.close());
   world?.setCurrent(code);
-  if (fit && !area) fitTo(map, [to.bbox.slice(0, 2), to.bbox.slice(2)], animate, 9);
+  if (trade) {
+    const [x, y] = (VIEWS.find((v) => v[0] === tab) || VIEWS[0])[3];
+    if (animate) flyTo(map, globeView({ lng: x, lat: y }));
+    else map.jumpTo({ ...globeView({ lng: x, lat: y }), padding: framePadding(), bearing: 0, pitch: 0 });
+  } else if (fit && !area) fitTo(map, [to.bbox.slice(0, 2), to.bbox.slice(2)], animate, 9);
 
   try {
     const live = await ready;
-    await Promise.all([live.has(code) ? loading : null, clearing, grounded]);
+    await Promise.all([trade || live.has(code) ? loading : null, clearing, grounded]);
     if (mine !== turn) return;
-    if (!live.has(code)) {
+    if (!trade && !live.has(code)) {
       ui.head({ title: to.name, path: [] });
       ui.legend.innerHTML = '';
       ui.layerList.innerHTML = `<p class="hint">${esc(to.name)} is coming soon: there are no official figures for all of its regions yet.</p>`;
@@ -89,7 +108,10 @@ async function show(code, { area = null, push = true, animate = true, fit = true
     const s = openScene(map);
     scene = s;
     const quiet = sceneUi(ui, s.signal);
-    if (code) {
+    if (trade) {
+      window.__ad.trade = await startTrade(s, quiet, { tab, pick });
+      if (mine === turn) search.setPlace('trade', { trade: window.__ad.trade });
+    } else if (code) {
       window.__ad.world = await startWorld(s, quiet, code, area);
     } else {
       const layers = await registerLayers(s, quiet);
@@ -107,7 +129,7 @@ async function show(code, { area = null, push = true, animate = true, fit = true
     console.warn(err);
     ui.head({ title: to.name, path: [] });
     ui.layerList.innerHTML = `<p class="note">${esc(to.name)} could not load (${esc(err.message || err)}).</p><button type="button" class="plain" id="retry">Try again</button>`;
-    document.getElementById('retry').addEventListener('click', () => show(code, { area, push: false }));
+    document.getElementById('retry').addEventListener('click', () => show(code, { area, tab, pick, push: false }));
   }
   if (mine !== turn) return;
   ui.done();
@@ -116,8 +138,8 @@ async function show(code, { area = null, push = true, animate = true, fit = true
 
 onGo((code, opts) => show(code, opts));
 window.addEventListener('popstate', () => {
-  const { code, area } = asked();
-  show(code, { area, push: false });
+  const { code, ...rest } = asked();
+  show(code, { ...rest, push: false });
 });
 document.getElementById('share').addEventListener('click', async () => {
   try {
@@ -129,4 +151,4 @@ document.getElementById('share').addEventListener('click', async () => {
 });
 
 // Come in from space, unless the link asks for an exact view.
-map.once('load', () => show(first.code, { area: first.area, push: false, animate: !shared && !calm() }));
+map.once('load', () => show(first.code, { area: first.area, tab: first.tab, pick: first.pick, push: false, animate: !shared && !calm() }));

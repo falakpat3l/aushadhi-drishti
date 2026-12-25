@@ -80,9 +80,14 @@ export async function addWorld(map) {
   });
 
   // The open country has its own colours, so its dot and tint step aside.
+  let quiet = false;
   function setCurrent(code) {
+    quiet = code === 'trade';
     const f = ['!=', ['get', 'code'], code];
-    for (const id of ['hop-fill', 'hop-line', 'hop-dot', 'hop-name']) map.setFilter(id, f);
+    for (const id of ['hop-fill', 'hop-line', 'hop-dot', 'hop-name']) {
+      map.setFilter(id, f);
+      map.setLayoutProperty(id, 'visibility', code === 'trade' ? 'none' : 'visible'); // World trade draws every country itself
+    }
     light(null);
   }
 
@@ -108,14 +113,14 @@ export async function addWorld(map) {
   // Mouse only, at most once per frame, and never while the globe is moving.
   let next = null;
   map.on('mousemove', (e) => {
-    if (map.isMoving() || map.__adCapture) return hide();
+    if (map.isMoving() || map.__adCapture || quiet) return hide();
     if (!next) requestAnimationFrame(look);
     next = e.point;
   });
   function look() {
     const point = next;
     next = null;
-    if (!point || map.isMoving()) return;
+    if (!point || quiet || map.isMoving()) return;
     const f = at(point);
     if (!f) return hide();
     const outline = f.source === 'hops' ? f : map.queryRenderedFeatures(point, { layers: ['hop-fill'] })[0];
@@ -130,7 +135,7 @@ export async function addWorld(map) {
   map.on('movestart', hide);
   canvas.addEventListener('mouseleave', hide);
   map.on('click', (e) => {
-    if (map.__adCapture) return; // a tool is listening to taps
+    if (map.__adCapture || quiet) return; // a tool, or the World trade map, is listening to taps
     const f = at(e.point);
     if (!f) return;
     e.preventDefault(); // the open country should not also answer this tap

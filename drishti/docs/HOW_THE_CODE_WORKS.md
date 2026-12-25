@@ -42,6 +42,8 @@ The background map of India (`public/basemap/`) is made once by `pipeline/basema
 | `src/details.js` | The table shown when you open a district or pincode |
 | `src/medicine.js` | The medicine check and the drug alert layer |
 | `src/ask.js`, `src/askRules.js` | The "Ask" box: plain questions answered by simple rules |
+| `src/trade.js` | World trade: five views (overview, shipping, medicines, companies, logistics) on one map, with their lists and cards |
+| `src/charts.js` | The small line and column charts in the cards |
 | `src/style.css` | All the looks |
 
 Not used any more (kept so nothing is deleted): `src/cesiumBase.js`, `scripts/copy-cesium.mjs`.
@@ -53,6 +55,7 @@ Green means well served, red means underserved, grey means no data. Classes are 
 ## 4. Tests (`tests/`)
 
 - `test_pipeline.py`: the data build, offline, including a check that India's outline is the official one.
+- `test_trade.py`: the World trade data build, on small samples of real filings and port data.
 - `ask.test.mjs`: the Ask rules.
 - `browser_check.py` and `phase_checks.py`: open the page at phone and laptop size, click through, and fail on any error.
 

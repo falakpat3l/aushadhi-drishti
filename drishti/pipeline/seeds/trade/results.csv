@@ -1,0 +1,21 @@
+# Latest quarter for companies without quarterly figures in SEC data, in millions of the currency named (Indian figures: 1 crore = 10 million rupees). ago = same quarter a year earlier. Read on 25 December 2026 from the page linked in each row; update by hand each quarter.
+# Takeda: half year minus first quarter, both from its own releases (2,407.0 less 1,219.9 and 2,219.5 less 1,106.7 billion yen). Year-earlier figures for AstraZeneca and Dr. Reddy's are from their results of that quarter.
+id,start,end,currency,sales,ago,profit,source,link
+roche,2026-07-01,2026-09-30,CHF,16129,14918,,Company report,https://assets.roche.com/f/176343/x/cb5207798e/221026_ir_q3.pdf
+novartis,2026-07-01,2026-09-30,USD,14522,13909,1196,Company report,https://www.novartis.com/sites/novartis_com/files/q3-2026-interim-financial-report-en.pdf
+azn,2026-07-01,2026-09-30,USD,16209,15191,,Company release,https://www.astrazeneca.com/media-centre/press-releases/2026/9m-and-q3-2026-results.html
+gsk,2026-07-01,2026-09-30,GBP,8887,8547,1703,Company report,https://www.gsk.com/media/nw0az1nj/q3-2026-results-announcement.pdf
+sanofi,2026-07-01,2026-09-30,EUR,14444,12434,3021,Company release,https://www.sec.gov/Archives/edgar/data/1121404/000112140426000009/pressreleaseq32026english.htm
+novo,2026-07-01,2026-09-30,DKK,79195,74976,16740,Company report,https://ml-eu.globenewswire.com/Resource/Download/8d56aec0-b469-4180-81ee-3c3c000beca2
+bayer,2026-07-01,2026-09-30,EUR,10053,9660,-672,Company report,https://reports.bayer.com/quarterly-statement-q3-2026/en/
+takeda,2026-07-01,2026-09-30,JPY,1187100,1112800,,Company release,https://www.takeda.com/newsroom/newsreleases/2026/takeda-reports-second-quarter-fy2026-results/
+sun,2026-07-01,2026-09-30,INR,161990,144780,19890,News report of the results,https://www.goodreturns.in/news/sun-pharma-q2-results-fy27-net-profit-falls-36-to-rs-1989-crore-revenue-rises-12-share-price-jump-1544127.html
+aurobindo,2026-07-01,2026-09-30,INR,102630,82860,11240,News report of the results,https://www.multibagg.ai/market-pulse/articles/aurobindo-pharma-record-quarterly-revenue-ppt-cmw3h9f9i00i22mphlc8fgp6o
+drreddy,2026-07-01,2026-09-30,INR,86710,88050,9250,News report of the results,https://www.kotakneo.com/news/stocks/dr-reddys-q2-fy-27-results-share-price-in-focus/
+zydus,2026-07-01,2026-09-30,INR,80400,62320,9280,News report of the results,https://univest.in/blogs/lupin-vs-zydus-share
+lupin,2026-07-01,2026-09-30,INR,79540,71380,11550,News report of the results,https://univest.in/blogs/lupin-vs-zydus-share
+cipla,2026-07-01,2026-09-30,INR,74040,75890,8780,News report of the results,https://www.investywise.com/cipla-q2-fy27-financial-results-announced/
+dhl,2026-07-01,2026-09-30,EUR,22658,20128,992,Company report,https://www.marketscreener.com/news/dhl-q3-2026-quarterly-statement-ce785fdcdb89f227
+maersk,2026-07-01,2026-09-30,USD,18095,14206,3047,Company report,https://attachment.news.eu.nasdaq.com/a31905b6717f9d12eb60cfab7049487cf
+kn,2026-07-01,2026-09-30,CHF,7386,6043,316,Company report,https://assets.kuehne-nagel.com/f/331466/x/d3af6dd5a1/q3_2026_condensed-consolidated-interim-fs_unaudited.pdf
+hapag,2026-07-01,2026-09-30,USD,6883,5460,999,Company report,https://www.hapag-lloyd.com/content/dam/website/downloads/pdf/HLAG_Investor_Report_9M_2026.pdf

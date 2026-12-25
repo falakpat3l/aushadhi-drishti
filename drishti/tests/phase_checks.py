@@ -201,4 +201,52 @@ def one_globe(page, name):
     assert not errors, "; ".join(errors)
 
 
-STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view), ("tools", tools_check), ("one globe", one_globe)]
+
+def trade_view(page, name):
+    """Version 1.4: World trade opens on the same globe, every view works, and the way back is clean."""
+    p2 = page.context.browser.new_page(viewport=page.viewport_size)
+    errors = []
+    p2.on("pageerror", lambda e: errors.append(str(e)))
+    p2.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    from browser_check import stub_outside
+    p2.route("**/*", stub_outside)
+    p2.goto(page.url.split("?")[0], wait_until="networkidle")
+    ready = "window.__ad && window.__ad.ready"
+    p2.wait_for_function(ready, timeout=30000)
+    layers = "() => window.__ad.map.getStyle().layers.map(l => l.id).sort().join()"
+    before = p2.evaluate(layers)
+    p2.click("#trade-open")
+    p2.wait_for_function("document.body.dataset.country === 'trade' && " + ready, timeout=20000)
+    assert "World trade" in p2.inner_text("#crumbs h1"), "World trade did not open"
+    have = p2.evaluate("() => Object.entries(window.__ad.trade.data).filter(([, v]) => v).map(([k]) => k)")
+    p2.wait_for_timeout(1500)
+    p2.screenshot(path=f"docs/images/{name}-trade.png")
+    for tab, title, part in (("shipping", "Shipping", "ships"), ("medicines", "Medicine trade", "meds"), ("companies", "Company results", "firms"), ("logistics", "Logistics", "bank")):
+        p2.evaluate("(t) => window.__ad.trade.show(t)", tab)
+        assert title in p2.inner_text("#crumbs h1"), f"{tab} view did not open"
+        assert f"tab={tab}" in p2.url, f"{tab} is not in the address"
+        rows = p2.eval_on_selector_all("#layer-list button[data-pick]", "b => b.length")
+        assert rows >= 5 if part in have else "could not be read" in p2.inner_text("#layer-list"), f"{tab}: list missing"
+        if part in have:
+            p2.click("#layer-list button[data-pick] >> nth=0")
+            p2.wait_for_selector("#detail-section:not([hidden])", timeout=5000)
+            assert "pick=" in p2.url, f"{tab}: the open card is not in the address"
+            text = p2.inner_text("#detail")
+            assert "undefined" not in text and "NaN" not in text, f"{tab}: a figure is broken"
+    # A shared link opens the same card.
+    link, title = p2.url, p2.inner_text("#detail-title") if have else ""
+    if have:
+        p2.goto(link, wait_until="networkidle")
+        p2.wait_for_function(ready, timeout=30000)
+        assert p2.inner_text("#detail-title") == title, "a shared link did not open the same card"
+        p2.fill("#ask-input", "india")
+        assert "India: trade" in p2.inner_text("#search-list"), "search does not find a country's trade"
+        p2.keyboard.press("Escape")
+    p2.click("#trade-open")
+    p2.wait_for_function("document.body.dataset.country === 'in' && " + ready, timeout=20000)
+    assert p2.evaluate(layers) == before, "World trade was not cleared away"
+    p2.close()
+    assert not errors, "; ".join(errors)
+
+
+STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view), ("tools", tools_check), ("one globe", one_globe), ("world trade", trade_view)]

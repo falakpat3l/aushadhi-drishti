@@ -37,6 +37,7 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 | 10 | Ideas from the latest God's Eye View: search, share links, Nearby, Draw an area, Inspect view, and AI agent access (`llms.txt` and an [MCP server](mcp/README.md)) | Done |
 | 11 | 14 more countries (South Asia, the Gulf, Malaysia, Japan, the UK, the US, Canada) and a country search; population from each country's own statistics office (1.2.1) | Done |
 | 12 | One globe with no page loads between countries, and a new layout (1.3.0) | Done |
+| 13 | World trade: sea routes and ports, medicine trade between countries, company results and logistics, on the same globe (1.4.0) | Done |
 
 ## Folder map
 
@@ -67,6 +68,7 @@ drishti/
   pipeline/             data build (Python): download, clean, place, write
     build.py            run this to make public/data/ (all of India)
     world.py            run this to make public/data/world/ (every country in src/catalog.json)
+    trade.py            run this to make public/data/trade/ (shipping, medicine trade, companies, logistics)
     basemap.py          run this to remake the map of India (public/basemap/)
     hops.py             run this to remake the clickable country outlines (public/basemap/world-countries.json)
     config.py           states, URLs, map detail

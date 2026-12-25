@@ -1,0 +1,42 @@
+# Companies on the World trade map: head office and, for those that file quarterly results with the US regulator (SEC), their filing number (cik). Chosen by size, plus India's largest medicine makers.
+id,name,group,city,country,lon,lat,cik
+jnj,Johnson & Johnson,maker,New Brunswick,USA,-74.44,40.50,200406
+lly,Eli Lilly,maker,Indianapolis,USA,-86.16,39.76,59478
+pfe,Pfizer,maker,New York,USA,-73.99,40.75,78003
+mrk,Merck & Co.,maker,Rahway,USA,-74.27,40.61,310158
+abbv,AbbVie,maker,North Chicago,USA,-87.85,42.33,1551152
+bmy,Bristol Myers Squibb,maker,Princeton,USA,-74.66,40.35,14272
+amgn,Amgen,maker,Thousand Oaks,USA,-118.88,34.20,318154
+gild,Gilead Sciences,maker,Foster City,USA,-122.27,37.56,882095
+regn,Regeneron,maker,Tarrytown,USA,-73.82,41.08,872589
+vrtx,Vertex,maker,Boston,USA,-71.04,42.35,875320
+vtrs,Viatris,maker,Canonsburg,USA,-80.19,40.27,1792044
+biib,Biogen,maker,Cambridge,USA,-71.09,42.37,875045
+teva,Teva,maker,Tel Aviv,ISR,34.80,32.09,818686
+roche,Roche,maker,Basel,CHE,7.61,47.56,
+novartis,Novartis,maker,Basel,CHE,7.57,47.57,
+azn,AstraZeneca,maker,Cambridge,GBR,0.14,52.18,
+gsk,GSK,maker,London,GBR,-0.13,51.52,
+sanofi,Sanofi,maker,Paris,FRA,2.29,48.88,
+novo,Novo Nordisk,maker,Bagsvaerd,DNK,12.46,55.76,
+bayer,Bayer (whole group),maker,Leverkusen,DEU,6.98,51.02,
+takeda,Takeda,maker,Tokyo,JPN,139.77,35.69,
+sun,Sun Pharma,maker,Mumbai,IND,72.86,19.17,
+aurobindo,Aurobindo Pharma,maker,Hyderabad,IND,78.37,17.43,
+drreddy,Dr. Reddy's,maker,Hyderabad,IND,78.42,17.42,
+zydus,Zydus Lifesciences,maker,Ahmedabad,IND,72.54,23.11,
+lupin,Lupin,maker,Mumbai,IND,72.85,19.08,
+cipla,Cipla,maker,Mumbai,IND,72.83,19.00,
+mck,McKesson,seller,Irving,USA,-96.95,32.87,927653
+cor,Cencora,seller,Conshohocken,USA,-75.30,40.08,1140859
+cah,Cardinal Health,seller,Dublin (Ohio),USA,-83.14,40.10,721371
+cvs,CVS Health,seller,Woonsocket,USA,-71.51,42.00,64803
+ups,UPS,mover,Atlanta,USA,-84.36,33.94,1090727
+fdx,FedEx,mover,Memphis,USA,-89.79,35.05,1048911
+chrw,C.H. Robinson,mover,Eden Prairie,USA,-93.46,44.85,1043277
+expd,Expeditors,mover,Bellevue,USA,-122.20,47.61,746515
+gxo,GXO Logistics,mover,Greenwich,USA,-73.63,41.03,1852244
+dhl,DHL Group,mover,Bonn,DEU,7.13,50.72,
+maersk,Maersk,mover,Copenhagen,DNK,12.60,55.69,
+kn,Kuehne+Nagel,mover,Schindellegi,CHE,8.71,47.17,
+hapag,Hapag-Lloyd,mover,Hamburg,DEU,9.99,53.55,

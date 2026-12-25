@@ -71,14 +71,18 @@ jobs:
           fi
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.refresh }}" = "true" ]; then
             python pipeline/world.py --refresh
+            python pipeline/trade.py --refresh
           else
             python pipeline/world.py
+            python pipeline/trade.py
           fi
       - name: Upload data notes (which sources worked)
         uses: actions/upload-artifact@v7
         with:
           name: data-meta
-          path: drishti/public/data/meta.json
+          path: |
+            drishti/public/data/meta.json
+            drishti/public/data/trade
       - name: MCP server test (on the data just built)
         run: cd mcp && npm ci && DRISHTI_DATA=../public/data npm test
       - run: npm ci

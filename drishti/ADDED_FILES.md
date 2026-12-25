@@ -110,3 +110,7 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 - Added `drishti/src/scene.js` (one country on the globe: fades in, fades out, cleans up), `src/fly.js` (camera moves), `src/search.js` (the search box), `src/icons.js`, `pipeline/light.py` (numbers and borders in separate files)
 - Rewrote `drishti/index.html`, `src/style.css`, `src/main.js`, `src/map.js`, `src/countries.js`, `src/ui.js`, `src/data.js`, `src/credits.js`
 - Changed `src/world.js`, `src/tools.js`, `src/share.js`, `src/ask.js`, `src/medicine.js`, `src/insights.js`, `src/theme.js`, `src/catalog.json`, `src/layers/*.js`, `pipeline/build.py`, `pipeline/seeds/world/np.csv`, `tests/phase_checks.py`, `package.json`, README, CHANGELOG, DATA_SOURCES, `docs/HOW_THE_CODE_WORKS.md`, screenshots
+
+## Version 1.4.0
+- Added `drishti/src/trade.js` (World trade), `src/charts.js` (small charts), `pipeline/trade.py` (its data build), `pipeline/trademap.py` and `public/basemap/world-trade.json` (country shapes), `pipeline/seeds/trade/companies.csv` and `results.csv`, `tests/test_trade.py`
+- Changed `index.html`, `src/main.js`, `src/search.js`, `src/countries.js`, `src/data.js`, `src/icons.js`, `src/style.css`, `src/world.js` (Europe's names), `pipeline/requirements.txt`, `tests/phase_checks.py`, `.github/workflows/drishti-pages.yml`, `public/llms.txt`, `package.json`, README, CHANGELOG, DATA_SOURCES, `docs/HOW_THE_CODE_WORKS.md`

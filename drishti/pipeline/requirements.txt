@@ -3,3 +3,4 @@ shapely>=2.0
 pdfplumber>=0.11
 pyshp>=2.3  # only for pipeline/basemap.py
 pyproj>=3.6  # only for pipeline/basemap.py
+xlrd>=2.0  # the supply chain index is published in the old Excel format

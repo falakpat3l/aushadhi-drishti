@@ -54,6 +54,19 @@ Bangladesh, Sri Lanka, Nepal, United Arab Emirates, Saudi Arabia, Qatar, Kuwait,
 | Current regions (Bangladesh, Nepal, Qatar, Bahrain) | geoBoundaries gbOpen ADM1, https://www.geoboundaries.org | CC BY 4.0 | Regions created after Natural Earth was drawn; cut to the same India point of view outline | Kept in the repo as `pipeline/seeds/world/<code>_regions.geojson` (simplified) |
 | Pharmacies | Geofabrik extracts of OpenStreetMap, https://download.geofabrik.de (the Gulf states share one extract; the US uses its five regional extracts) | ODbL 1.0 | Volunteer mapped, a floor | Weekly job `drishti osm` (Sunday night, `.github/workflows/drishti-osm.yml`), osmium; positions only. The site build reads the saved lists |
 
+## World trade (from version 1.4.0)
+
+| What | Source | Licence / terms | Used for | How it is read |
+|---|---|---|---|---|
+| Ships through 28 sea routes and at ports | IMF PortWatch, https://portwatch.imf.org | IMF terms for data: free to use, copy and publish with credit to the IMF, and changes must be stated. Commercial reuse needs permission (copyright@imf.org) | Ships a day, by month and in the last four weeks against the same weeks a year before; port calls | Weekly, from PortWatch's public data service, asking for averages and totals (a few small requests, no bulk copy). Counts come from ships' own position signals, so ships that switch them off are missed; tonnes are PortWatch estimates |
+| Global Supply Chain Pressure Index | Federal Reserve Bank of New York, https://www.newyorkfed.org/research/policy/gscpi | New York Fed terms of use: may be copied and distributed with the source named; not an official estimate | One line since 2019 (0 is normal) | Weekly check of the published file; updated monthly |
+| Medicine trade between countries | CEPII BACI, version HS 2022, https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37 | Etalab Open Licence 2.0 | Product group HS 30 (medicines, vaccines, blood products, dressings), 2022 to the latest year, by seller and buyer | Downloaded only when a new version appears (each January); only HS 30 totals are kept. Bulk drug ingredients (HS 29) are not in this group |
+| Company results (US filers) | US Securities and Exchange Commission, EDGAR company facts, https://data.sec.gov | Free to access and reuse | Sales, net profit and research spending by quarter | Weekly, one request per company, with a contact in the request as the SEC asks. The last quarter of a year is the year minus nine months |
+| Company results (others) | Each company's own report or release; for the six Indian companies, news reports of the results, because the filings could not be read automatically | Facts, cited with a link in each row | Latest quarter and the same quarter a year before | By hand, `pipeline/seeds/trade/results.csv`, read 25 December 2026. To be updated each quarter |
+| Exchange rates | US Treasury, Reporting Rates of Exchange | US government data, public domain | Turning other currencies into dollars at the quarter's end | Weekly |
+| Logistics score, containers, air cargo | World Bank, World Development Indicators (LP.LPI.OVRL.XQ, IS.SHP.GOOD.TU, IS.AIR.GOOD.MT.K1) | CC BY 4.0 | Comparing countries | Weekly; the latest year for each country is shown (the score is from 2022 for most) |
+| Country shapes | Survey of India for India, Natural Earth (India point of view) for the rest | CC BY 4.0; public domain | The World trade map | `pipeline/trademap.py`, kept in the repo |
+
 ## Planned
 
 | Source | URL | Licence / terms | Note |
