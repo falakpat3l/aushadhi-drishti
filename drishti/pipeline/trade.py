@@ -14,7 +14,7 @@ and the page says so. Nothing is guessed.
 Sources (details and terms in DATA_SOURCES.md):
 - ships through key passages and at ports: IMF PortWatch
 - pressure on supply chains: New York Fed, GSCPI
-- medicine trade between countries: CEPII BACI, product group HS 30
+- medicine trade between countries: UN Comtrade, product group HS 30
 - company results: SEC EDGAR filings; for companies that do not file quarterly
   numbers there, pipeline/seeds/trade/results.csv, read from their own reports
 - exchange rates: US Treasury, Reporting Rates of Exchange
@@ -22,14 +22,13 @@ Sources (details and terms in DATA_SOURCES.md):
 """
 import argparse
 import csv
-import io
+import gzip
 import json
 import re
 import sys
 import tempfile
 import time
 import urllib.parse
-import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -40,11 +39,10 @@ from fetch import download  # noqa: E402
 
 PORTWATCH = "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/{}/FeatureServer/0/query?"
 GSCPI = "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx"
-BACI_PAGE = "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html"
-BACI_ZIP = "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS22_V{}.zip"
+COMTRADE = "https://comtradeapi.un.org/"  # public service, product group HS 30
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{:010d}.json"
 # The SEC asks automated tools to say who they are, with a contact address.
-SEC_AGENT = {"User-Agent": "aushadhi-drishti 77822063+falakpat3l@users.noreply.github.com"}
+SEC_AGENT = {"User-Agent": "aushadhi-drishti 77822063+falakpat3l@users.noreply.github.com", "Accept-Encoding": "gzip, deflate"}
 TREASURY = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/rates_of_exchange?"
 WORLD_BANK = "https://api.worldbank.org/v2/country/all/indicator/{}?format=json&mrnev=1&per_page=400"
 
@@ -73,9 +71,11 @@ def keep(name, args, make, max_age=6):
     """Run make() and remember its answer. A recent answer is reused, and an
     old one is better than none when the source is down."""
     path = CACHE / f"trade_{name}.json"
-    old = json.loads(path.read_text()) if path.exists() else None
-    fresh = old and (date.today() - day(old["fetched"])).days <= max_age
-    if old and (args.offline or (fresh and not args.refresh)):
+    seed = SEEDS / "trade" / f"{name}.json"  # a checked copy in the repo, for sources that may refuse GitHub's machines
+    held = [json.loads(p.read_text()) for p in (path, seed) if p.exists()]
+    old = max(held, key=lambda d: d["fetched"]) if held else None
+    fresh = path.exists() and old and (date.today() - day(old["fetched"])).days <= max_age
+    if old and (args.offline or (fresh and (not args.refresh or max_age > 6))):
         note(name, True, f"copy from {old['fetched']}")
         return old
     if args.offline:
@@ -105,10 +105,13 @@ def portwatch(service, name, where="1=1", stats=None, group="", order="", fields
     rows, start = [], 0
     while True:
         q = {"f": "json", "where": where, "returnGeometry": "false", "resultRecordCount": min(1000, limit or 1000), "resultOffset": start}
+        if stats and not group:
+            q.pop("resultRecordCount"), q.pop("resultOffset")  # one answer: the service refuses pages of it
         if stats:
             # The name of an answer must differ from its field, or the service refuses to sort by it.
             q["outStatistics"] = json.dumps([{"statisticType": how, "onStatisticField": f, "outStatisticFieldName": f"s_{f}"} for f, how in stats.items()])
-            q["groupByFieldsForStatistics"] = group
+            if group:
+                q["groupByFieldsForStatistics"] = group
         else:
             q["outFields"] = fields
         if order:
@@ -240,61 +243,69 @@ def pressure(_old):
 
 # ---------- medicine trade ----------
 
-def baci_flows(lines, wanted=b"30"):
-    """Sum value (thousand US dollars) by seller and buyer for one product group."""
-    flows = {}
-    next(lines)
-    for line in lines:  # t,i,j,k,v,q
-        _, i, j, k, v, _ = line.split(b",", 5)
-        if k.strip(b' "').startswith(wanted):
-            key = (int(i), int(j))
-            flows[key] = flows.get(key, 0.0) + float(v)
-    return flows
+def comtrade(name, **q):
+    """One request to UN Comtrade's free public service (no key, up to 500 rows)."""
+    base = {"cmdCode": 30, "partner2Code": 0, "customsCode": "C00", "motCode": 0, "maxRecords": 500}
+    got = get_json(COMTRADE + "public/v1/preview/C/A/HS?" + urllib.parse.urlencode({**base, **q}), name, min_gap=5)
+    if got.get("error"):
+        raise RuntimeError(f"UN Comtrade: {got['error']}")
+    return got["data"]
 
 
-def medicine_trade(by_year, names):
-    """by_year: {year: {(seller, buyer): thousand dollars}}. names: code to ISO3.
-    Values come out in million US dollars."""
-    years = sorted(by_year)
-    last = years[-1]
-    c, flows = {}, []
-    for n, y in enumerate(years):
-        for (i, j), v in by_year[y].items():
-            a, b = names.get(i), names.get(j)
-            if not a or not b:
-                continue
-            for who, side in ((a, "x"), (b, "m")):
-                c.setdefault(who, {"x": [0.0] * len(years), "m": [0.0] * len(years), "to": {}, "from": {}})[side][n] += v / 1000
-            if y == last:
-                c[a]["to"][b] = c[b]["from"][a] = v / 1000
-                flows.append([a, b, round(v / 1000)])
-    top = lambda d: [[k, round(v, 1)] for k, v in sorted(d.items(), key=lambda t: -t[1])[:8]]  # noqa: E731
-    return {
-        "years": years,
-        "world": [round(sum(by_year[y].values()) / 1000) for y in years],
-        "countries": {k: {"x": [round(v, 1) for v in d["x"]], "m": [round(v, 1) for v in d["m"]], "to": top(d["to"]), "from": top(d["from"])} for k, d in c.items()},
-        "flows": sorted(flows, key=lambda f: -f[2])[:70],
-    }
+def latest_full_year(totals):
+    """The newest year for which nearly all the big sellers have reported."""
+    years = sorted(totals)
+    for y, before in zip(reversed(years), reversed(years[:-1])):
+        big = sorted(totals[before], key=totals[before].get, reverse=True)[:25]
+        if sum(c in totals[y] for c in big) >= 24:
+            return y
+    return years[0]
 
 
-def medicines(old):
-    page = download(BACI_PAGE, name="trade_raw_baci.html", refresh=True).read_text("utf-8", "replace")
-    version = max(re.findall(r"BACI_HS22_V(\d{6})", page))
-    if old and old.get("version") == version:
-        return {k: v for k, v in old.items() if k != "fetched"}  # published once a year
-    with tempfile.TemporaryDirectory() as tmp:
-        path = download(BACI_ZIP.format(version), name="baci.zip", folder=tmp, timeout=600)
-        with zipfile.ZipFile(path) as z:
-            by_year, names = {}, {}
-            for name in z.namelist():
-                if m := re.search(r"_Y(\d{4})_", name):
-                    with z.open(name) as f:
-                        by_year[int(m.group(1))] = baci_flows(iter(f))
-                elif "country_codes" in name:
-                    for r in csv.DictReader(io.StringIO(z.read(name).decode("utf-8-sig"))):
-                        names[int(r["country_code"])] = r["country_iso3"]
-    names[490] = "TWN"  # "Other Asia, not elsewhere specified" in UN trade data
-    return {"version": version, **medicine_trade(by_year, names)}
+def medicine_trade(sold, bought, to, came, codes):
+    """sold and bought: {year: {country: dollars}} as each country reported them.
+    to and came: {country: {partner: dollars}} for the last year. Out: million dollars."""
+    years = sorted(sold)
+    m = lambda v: round(v / 1e6, 1)  # noqa: E731
+    out = {}
+    for iso in sorted({k for y in years for k in (*sold[y], *bought[y])}):
+        if iso in codes:
+            out[iso] = {"x": [m(sold[y].get(iso, 0)) for y in years], "m": [m(bought[y].get(iso, 0)) for y in years], "to": [], "from": []}
+    flows = []
+    for side, table in (("to", to), ("from", came)):
+        for iso, partners in table.items():
+            rows = sorted(((p, m(v)) for p, v in partners.items() if p in codes and p != iso), key=lambda t: -t[1])
+            if iso in out:
+                out[iso][side] = [[p, v] for p, v in rows[:8] if v > 0]
+            if side == "to":
+                flows += [[iso, p, round(v)] for p, v in rows]
+    # Growth compares only the countries that reported in both years.
+    both = set(sold[years[0]]) & set(sold[years[-1]])
+    then, now = (sum(sold[y][c] for c in both) for y in (years[0], years[-1]))
+    return {"years": years, "world": [round(sum(sold[y].values()) / 1e6) for y in years], "growth": change(now, then),
+            "countries": out, "flows": sorted(flows, key=lambda f: -f[2])[:70]}
+
+
+def medicines(codes):
+    def make(_old):
+        names = {}
+        for file, code, iso in (("Reporters", "reporterCode", "reporterCodeIsoAlpha3"), ("partnerAreas", "PartnerCode", "PartnerCodeIsoAlpha3")):
+            for r in get_json(f"{COMTRADE}files/v1/app/reference/{file}.json", f"{file}.json")["results"]:
+                names.setdefault(r[code], r[iso])
+        names[490] = "TWN"  # listed by the UN as "Other Asia, not elsewhere specified"
+        this = date.today().year
+        got = {f: {y: {names[r["reporterCode"]]: r["primaryValue"] for r in comtrade("medicines.json", period=y, flowCode=f, partnerCode=0) if r["reporterCode"] in names} for y in range(this - 4, this)} for f in "XM"}
+        last = latest_full_year(got["X"])
+        years = range(last - 2, last + 1)
+        sold, bought = ({y: got[f][y] for y in years if y in got[f]} for f in "XM")
+        back = {v: k for k, v in names.items()}
+        back.update({names[r["reporterCode"]]: r["reporterCode"] for r in comtrade("medicines.json", period=last, flowCode="X", partnerCode=0) if r["reporterCode"] in names})
+        partners = {}
+        for f, table in (("X", sold), ("M", bought)):
+            top = sorted(table[last], key=table[last].get, reverse=True)[:40]
+            partners[f] = {c: {names[r["partnerCode"]]: r["primaryValue"] for r in comtrade("medicines.json", period=last, flowCode=f, reporterCode=back[c]) if r["partnerCode"] in names and r["partnerCode"] != 0} for c in top}
+        return medicine_trade(sold, bought, partners["X"], partners["M"], codes)
+    return make
 
 
 # ---------- companies ----------
@@ -353,7 +364,7 @@ def company(facts):
         raise RuntimeError("no quarterly sales found")
     end = max(max(q) for q in rev.values())
     main = max((q for q in rev.values() if end in q), key=lambda q: q[end][1])  # total sales, not one part of them
-    merged = {**{e: v for q in rev.values() for e, v in q.items() if end in q}, **main}
+    merged = {**{e: v for q in sorted(rev.values(), key=lambda q: end in q) for e, v in q.items()}, **main}
     ago = year_before(main, end) or year_before(merged, end)
     m = lambda v: None if v is None else round(v / 1e6, 1)  # noqa: E731
 
@@ -369,6 +380,11 @@ def company(facts):
     }
 
 
+def unpacked(path):
+    raw = path.read_bytes()
+    return gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+
+
 def filings(rows):
     def make(old):
         out = dict((old or {}).get("companies", {}))
@@ -377,7 +393,7 @@ def filings(rows):
             for r in rows:
                 try:
                     path = download(SEC_FACTS.format(int(r["cik"])), name=f"{r['cik']}.json", folder=tmp, headers=SEC_AGENT, min_gap=0.5)
-                    out[r["cik"]] = company(json.loads(path.read_text())["facts"]["us-gaap"])
+                    out[r["cik"]] = company(json.loads(unpacked(path))["facts"]["us-gaap"])
                     path.unlink()
                     in_a_row = 0
                 except Exception as exc:
@@ -466,7 +482,7 @@ def main():
 
     ships = keep("shipping", args, shipping)
     gauge = keep("pressure", args, pressure)
-    meds = keep("medicines", args, medicines)
+    meds = keep("medicines", args, medicines(codes), max_age=30)
     filed = keep("filings", args, filings([c for c in read_seed("companies.csv") if c["cik"]]))
     table = keep("rates", args, rates)
     bank = keep("logistics", args, logistics(codes))

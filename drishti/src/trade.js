@@ -211,13 +211,13 @@ export async function startTrade(map, ui, start = {}) {
       const v = (iso) => meds.countries[iso]?.[side].at(-1) || null;
       const s = shade(v);
       flows(meds.flows);
-      ui.head({ path: [['World trade', 'overview']], title: 'Medicine trade', sub: 'Who sells medicine to whom?', stats: [[`Traded in ${year}`, money(meds.world.at(-1))], [`Since ${meds.years[0]}`, growth(meds.world)], ['Countries', String(Object.keys(meds.countries).length)]] });
-      key(`Medicines ${side === 'x' ? 'sold abroad' : 'bought from abroad'}, ${year}`, `${ramp(s, money)}${dots([[k.flow, 'The largest flows between two countries']])}`, 'Source: CEPII BACI, from UN Comtrade. Finished medicines, vaccines, blood products and dressings');
+      ui.head({ path: [['World trade', 'overview']], title: 'Medicine trade', sub: 'Who sells medicine to whom?', stats: [[`Traded in ${year}`, money(meds.world.at(-1))], [`Since ${meds.years[0]}`, `${meds.growth >= 0 ? 'up' : 'down'} ${Math.round(Math.abs(meds.growth))}%`], ['Countries', String(Object.keys(meds.countries).length)]] });
+      key(`Medicines ${side === 'x' ? 'sold abroad' : 'bought from abroad'}, ${year}`, `${ramp(s, money)}${dots([[k.flow, 'The largest flows between two countries']])}`, 'Source: UN Comtrade, as each country reports it. Finished medicines, vaccines, blood products and dressings');
       return `
         <div class="seg" role="group" aria-label="Show"><button type="button" data-side="x" class="${side === 'x' ? 'on' : ''}">Sellers</button><button type="button" data-side="m" class="${side === 'm' ? 'on' : ''}">Buyers</button></div>
         <h3>${side === 'x' ? 'Sell the most medicine abroad' : 'Buy the most medicine from abroad'}</h3>
         ${bar(s.top.slice(0, 15), 'country', money)}
-        <p class="note">Tap any country for its buyers and suppliers. Ireland, Belgium and Switzerland rank high because large companies make or route medicine there. ${year} is the latest full year; a new year is added each January.</p>`;
+        <p class="note">Tap any country for its buyers and suppliers. Ireland, Belgium and Switzerland rank high because large companies make or route medicine there. ${year} is the latest year nearly every large country has reported. Goods passing through a country can be counted there too.</p>`;
     },
     companies() {
       shade(null);
@@ -250,7 +250,6 @@ export async function startTrade(map, ui, start = {}) {
         <p class="note">${measure === 'calls' ? `Four weeks to ${date(ships.ports_to)}.` : 'The latest year each country has; the country card names the year.'}</p>`;
     },
   };
-  const growth = (v) => (v.length > 1 && v[0] ? `${v.at(-1) >= v[0] ? 'up' : 'down'} ${Math.round(Math.abs((100 * (v.at(-1) - v[0])) / v[0]))}%` : 'n/a');
   const sorted = (s) => Object.entries(meds.countries).sort((a, b) => b[1][s].at(-1) - a[1][s].at(-1));
   const top1 = (s) => {
     const [iso, d] = sorted(s)[0];
@@ -484,7 +483,7 @@ export async function startTrade(map, ui, start = {}) {
   ].map(([t, why]) => `<li><strong>${esc(t)}</strong><span>${esc(why)}</span></li>`).join('');
   if (ships) addCredit('t-ships', 'Shipping: International Monetary Fund, <a href="https://portwatch.imf.org" target="_blank" rel="noopener">PortWatch</a>, averaged and added up for this map');
   if (ships?.pressure) addCredit('t-gscpi', 'Supply chain pressure: Federal Reserve Bank of New York, Global Supply Chain Pressure Index, https://www.newyorkfed.org/research/policy/gscpi. Content from the New York Fed subject to the Terms of Use at newyorkfed.org. Not an official estimate of the New York Fed');
-  if (meds) addCredit('t-baci', 'Medicine trade: CEPII, <a href="https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37" target="_blank" rel="noopener">BACI</a> (Etalab Open Licence 2.0), based on UN Comtrade, product group HS 30');
+  if (meds) addCredit('t-un', 'Medicine trade: Source: <a href="https://comtradeplus.un.org" target="_blank" rel="noopener">UN Comtrade</a>, product group HS 30');
   if (companies.length) addCredit('t-sec', 'Company results: US Securities and Exchange Commission (EDGAR) and the companies\' own reports; exchange rates: US Treasury');
   if (bank) addCredit('t-wb', 'Logistics: World Bank, World Development Indicators (CC BY 4.0)');
   addCredit('t-land', 'Borders: Survey of India for India, Natural Earth elsewhere');

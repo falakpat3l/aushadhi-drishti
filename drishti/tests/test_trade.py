@@ -80,14 +80,31 @@ class Shipping(unittest.TestCase):
 
 
 class Medicines(unittest.TestCase):
-    def test_flows(self):
-        lines = iter([b"t,i,j,k,v,q\n", b"2024,699,842,300490,8000000.5,10\n", b"2024,699,842,300215,500000,NA\n", b"2024,699,842,870323,99,1\n", b"2024,276,699,300490,250000,1\n"])
-        f = trade.baci_flows(lines)
-        got = trade.medicine_trade({2023: {(699, 842): 7e6}, 2024: f}, {699: "IND", 842: "USA", 276: "DEU"})
-        self.assertEqual(got["world"], [7000, 8750])
-        self.assertEqual(got["countries"]["IND"]["x"], [7000.0, 8500.0])
-        self.assertEqual(got["countries"]["IND"]["from"], [["DEU", 250.0]])
-        self.assertEqual(got["flows"][0], ["IND", "USA", 8500])
+    def test_trade_table(self):
+        sold = {2024: {"IND": 23.0e9, "DEU": 124.9e9, "XXX": 1e9}, 2025: {"IND": 25.8e9, "DEU": 134.1e9}}
+        bought = {2024: {"USA": 212.7e9}, 2025: {"USA": 230e9, "IND": 3e9}}
+        got = trade.medicine_trade(sold, bought, {"IND": {"USA": 9e9, "W00": 25.8e9}}, {"USA": {"IND": 9.5e9}}, {"IND", "DEU", "USA"})
+        self.assertEqual(got["world"], [148900, 159900])
+        self.assertEqual(got["growth"], 8.1, "only countries that reported in both years are compared")
+        self.assertEqual(got["countries"]["IND"], {"x": [23000.0, 25800.0], "m": [0.0, 3000.0], "to": [["USA", 9000.0]], "from": []})
+        self.assertEqual(got["flows"], [["IND", "USA", 9000]])
+
+    def test_newest_year_must_be_nearly_complete(self):
+        full = {f"C{i}": 100 - i for i in range(30)}
+        part = {k: v for k, v in full.items() if int(k[1:]) > 3}
+        self.assertEqual(trade.latest_full_year({2023: full, 2024: full, 2025: part}), 2024)
+        self.assertEqual(trade.latest_full_year({2023: full, 2024: full, 2025: full}), 2025)
+
+
+class Copies(unittest.TestCase):
+    def test_checked_copies_have_the_right_shape(self):
+        import json
+        d = trade.SEEDS / "trade"
+        meds = json.loads((d / "medicines.json").read_text())
+        self.assertGreater(len(meds["countries"]), 100)
+        self.assertGreaterEqual(len(meds["flows"]), 50)
+        filed = json.loads((d / "filings.json").read_text())["companies"]
+        self.assertEqual({c["cik"] for c in trade.read_seed("companies.csv") if c["cik"]}, set(filed))
 
 
 if __name__ == "__main__":

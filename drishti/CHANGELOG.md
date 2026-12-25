@@ -1,10 +1,14 @@
 # Changelog
 
+## 1.4.1
+- World trade: shipping, medicine trade and the US companies now load. In 1.4.0 one shipping request was wrongly put, and two sites refused GitHub's machines.
+- Medicine trade now comes straight from UN Comtrade, which already has 2025. A checked copy of the medicine trade and company filings is kept in the project for weeks when a source does not answer.
+
 ## 1.4.0
 World trade: what moves around the medicine, on the same globe.
 - A new World trade button opens five views. Overview is one dashboard for everything. Shipping shows ships a day through 28 key sea routes since 2019 and the busiest ports. Medicines shows who sells medicine to whom. Companies shows the latest quarter for 40 medicine makers, distributors and shipping companies, India's largest included. Logistics compares countries by World Bank score, containers, air cargo and port calls.
 - Tap any route, port, company or country for its card, with a chart you can read point by point. Every figure names its period and source. Links to a view or a card can be shared.
-- Built from public data only, refreshed every Monday: IMF PortWatch, New York Fed, CEPII BACI, SEC filings, US Treasury rates and the World Bank. If a source is down, the last good copy stays with its date, or the section says it is missing.
+- Built from public data only, refreshed every Monday: IMF PortWatch, New York Fed, UN Comtrade, SEC filings, US Treasury rates and the World Bank. If a source is down, the last good copy stays with its date, or the section says it is missing.
 - The search box finds routes, ports and companies while World trade is open.
 - Fixed: Europe's map named its regions while colouring its countries. The names now match what is coloured.
 

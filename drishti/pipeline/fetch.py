@@ -42,7 +42,7 @@ class Blocked(Exception):
     """The site's robots.txt does not allow this fetch."""
 
 
-def allowed_by_robots(url):
+def allowed_by_robots(url, agent=USER_AGENT):
     host = urllib.parse.urlsplit(url).netloc
     if host.endswith("github.com") or host.endswith("githubusercontent.com"):
         return True
@@ -50,13 +50,13 @@ def allowed_by_robots(url):
         rp = urllib.robotparser.RobotFileParser()
         rp.set_url(f"https://{host}/robots.txt")
         try:
-            req = urllib.request.Request(f"https://{host}/robots.txt", headers={"User-Agent": USER_AGENT})
+            req = urllib.request.Request(f"https://{host}/robots.txt", headers={"User-Agent": agent})
             with urllib.request.urlopen(req, timeout=30) as r:
                 rp.parse(r.read().decode("utf-8", "replace").splitlines())
         except Exception:
             rp.parse([])  # no robots.txt: allowed
         _robots[host] = rp
-    return _robots[host].can_fetch(USER_AGENT, url)
+    return _robots[host].can_fetch(agent, url)
 
 
 def _wait_turn(host, min_gap):
@@ -78,7 +78,7 @@ def download(url, name=None, refresh=False, offline=False, min_gap=1.0, data=Non
         return path
     if offline:
         raise FileNotFoundError(f"offline and not cached: {url}")
-    if not allowed_by_robots(url):
+    if not allowed_by_robots(url, (headers or {}).get("User-Agent", USER_AGENT)):
         raise Blocked(url)
     host = urllib.parse.urlsplit(url).netloc
     body = data.encode() if data else None
