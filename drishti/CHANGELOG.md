@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+Medicine on the move.
+- World trade now shows medicine moving: arrows travel from the country that sells to the country that buys, over land or from port to port along the sea lanes, orange as they leave and pale blue as they arrive. Bigger arrows mean more money.
+- Tap a port, a strait or a canal and only the medicine passing through it stays, with one colour for each direction and an estimate of how much a year. Tap a country for its sales and purchases, or a flow in the list to follow it stop by stop.
+- The way of each flow is an estimate, and says so: the usual shortest way by land or sea between main ports. Trade figures do not say how much went by air. The flows shown cover about four fifths of the world's medicine trade.
+- The arrows are drawn on their own layer, so the globe stays as smooth as before. They stand still for people who ask their device for less motion, and stop when Medicine flows is switched off.
+
 ## 2.0.1
 - Pharmacy counts from open maps are closer to the official ones: weaker listings are left out, and in Europe drugstores no longer count as pharmacies.
 

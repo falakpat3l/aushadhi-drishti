@@ -519,3 +519,22 @@ body.board .corner.tl { top: calc(var(--top) + 6px); }
 body.board .corner.tr { top: calc(var(--top) + 6px); right: calc(var(--right) - 6px); }
 body.board .corner.bl, body.board .corner.br { bottom: calc(var(--bottom) + 2px); }
 body.board .corner.br { right: calc(var(--right) + 52px); }
+
+/* Medicine on the move */
+.flow-sheet { position: absolute; left: 0; top: 0; pointer-events: none; }
+.way-key { display: flex; align-items: center; gap: 10px; margin-top: 12px; font: 12px var(--mono); }
+.way-key i { position: relative; flex: 1; height: 12px; background: linear-gradient(90deg, var(--from), var(--to));
+  -webkit-mask: linear-gradient(135deg, transparent 33%, #000 33% 50%, transparent 50%) 0 0 / 14px 6px repeat-x, linear-gradient(45deg, transparent 33%, #000 33% 50%, transparent 50%) 0 6px / 14px 6px repeat-x;
+  mask: linear-gradient(45deg, transparent 33%, #000 33% 50%, transparent 50%) 0 0 / 14px 6px repeat-x, linear-gradient(135deg, transparent 33%, #000 33% 50%, transparent 50%) 0 6px / 14px 6px repeat-x; }
+#legend .note { margin: 8px 0 0; font-size: 12px; }
+i.way { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; }
+i.way.out { background: var(--saffron); }
+i.way.in { background: #8df5ff; }
+:root[data-theme='light'] i.way.in { background: #0a6fb0; }
+.stops { margin: 0 0 10px; padding: 0; list-style: none; }
+.stops li { position: relative; padding: 5px 0 5px 22px; font-size: 13.5px; }
+.stops li::before { content: ''; position: absolute; left: 4px; top: 11px; width: 7px; height: 7px; border-radius: 50%; background: var(--saffron); }
+.stops li:last-child::before { background: var(--accent); }
+.stops li + li::after { content: ''; position: absolute; left: 7px; top: -9px; height: 18px; border-left: 1px solid var(--line); }
+.ways { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13.5px; }
+.ways b { font: 500 13px var(--mono); }

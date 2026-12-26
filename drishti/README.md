@@ -39,6 +39,7 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 | 12 | One globe with no page loads between countries, and a new layout (1.3.0) | Done |
 | 13 | World trade: sea routes and ports, medicine trade between countries, company results and logistics, on the same globe (1.4.0) | Done |
 | 14 | Every country by region with a health profile, Compare, the cockpit look with view modes, installable app (2.0.0) | Done |
+| 15 | Medicine on the move: animated flows from seller to buyer along sea lanes and ports (2.1.0) | Done |
 
 ## Folder map
 

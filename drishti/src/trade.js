@@ -6,6 +6,7 @@ import { fetchJSON, loadJSON } from './data.js';
 import { mapColors, currentTheme, onThemeChange } from './theme.js';
 import { classBreaks, classOf } from './layers/districts.js';
 import { flyTo, globeView, isPhone } from './fly.js';
+import { createFlow, lngLat, smooth } from './flow.js';
 import { esc, kv } from './ui.js';
 import { chart, spark } from './charts.js';
 import { addCredit } from './credits.js';
@@ -13,18 +14,18 @@ import { COUNTRIES, goToCountry } from './countries.js';
 import { icon } from './icons.js';
 import { FACTS, factRows, factTable, world } from './profile.js';
 
-export const TRADE = { code: 'trade', name: 'World trade', center: [48, 20] };
+export const TRADE = { code: 'trade', name: 'World trade', center: [20, 26] };
 export const WIDE = '(min-width: 1240px) and (min-height: 620px)'; // room for the full board around the globe
 // What can be on the globe. All of it is, until a button switches it off.
 const LAYERS = [
   ['ships', 'Sea routes', 'trade', ['t-pass', 't-pass-name']],
   ['ports', 'Ports', 'pin', ['t-ports']],
-  ['flows', 'Medicine flows', 'pill', ['t-flows']],
+  ['flows', 'Medicine flows', 'pill', ['t-flows', 't-gates']],
   ['firms', 'Companies', 'firm', ['t-firms', 't-firm-name']],
 ];
 const COLORS = {
-  light: { steps: ['#d5ebe5', '#a5d4c9', '#6cb7a8', '#2f9384', '#0a6357'], down: '#d4553d', flat: '#7f8b88', up: '#2f7fc1', flow: '#c26a12', port: '#46605c', maker: '#0b8a78', seller: '#c26a12', mover: '#3f6fd0', ring: '#ffffff' },
-  dark: { steps: ['#0d222c', '#103543', '#144d61', '#1a6d88', '#2b96b5'], down: '#ff5d4d', flat: '#8b97a3', up: '#4f9df0', flow: '#ffb347', port: '#a9c4d2', maker: '#1fae9a', seller: '#c9752a', mover: '#6b8df0', ring: '#070b12' },
+  light: { steps: ['#d5ebe5', '#a5d4c9', '#6cb7a8', '#2f9384', '#0a6357'], down: '#d4553d', flat: '#7f8b88', up: '#2f7fc1', flow: '#c26a12', arrive: '#0a6fb0', port: '#46605c', maker: '#0b8a78', seller: '#c26a12', mover: '#3f6fd0', ring: '#ffffff' },
+  dark: { steps: ['#0d222c', '#103543', '#144d61', '#1a6d88', '#2b96b5'], down: '#ff5d4d', flat: '#8b97a3', up: '#4f9df0', flow: '#ffb347', arrive: '#8df5ff', port: '#a9c4d2', maker: '#1fae9a', seller: '#c9752a', mover: '#6b8df0', ring: '#070b12' },
 };
 const GROUPS = { maker: 'Medicine makers', seller: 'Distributors', mover: 'Shipping and delivery' };
 // Ways to colour the countries. tile says which list on the board shows it.
@@ -80,7 +81,7 @@ export const tradeShapes = () => fetchJSON(`${import.meta.env.BASE_URL}basemap/w
 export async function startTrade(map, ui, start = {}) {
   const [shapes, meta, facts] = await Promise.all([tradeShapes(), loadJSON('trade/meta.json'), world()]);
   const care = [...facts.values()].some((c) => c.a);
-  const [ships, meds, firms, bank] = await Promise.all(['shipping', 'medicines', 'companies', 'logistics'].map((n) => (meta.ready.includes(n) ? loadJSON(`trade/${n}.json`) : null)));
+  const [ships, meds, firms, bank, ways] = await Promise.all(['shipping', 'medicines', 'companies', 'logistics', 'routes'].map((n) => (meta.ready.includes(n) ? loadJSON(`trade/${n}.json`) : null)));
   const land = new Map(shapes.features.map((f) => [f.properties.id, { ...f.properties, n: f.id }]));
   const nameOf = (iso) => land.get(iso)?.name || iso;
   const nick = (iso) => ({ USA: 'US', GBR: 'UK', ARE: 'UAE' })[iso] || nameOf(iso); // for lists
@@ -106,8 +107,11 @@ export async function startTrade(map, ui, start = {}) {
   map.addLayer({ id: 't-fill', type: 'fill', source: 't-land', paint: { 'fill-color': step() } });
   map.addLayer({ id: 't-line', type: 'line', source: 't-land', paint: { 'line-color': c.neighbourLine, 'line-width': 0.7 } });
   map.addLayer({ id: 't-focus', type: 'line', source: 't-land', paint: { 'line-color': c.focus, 'line-width': ['case', ['boolean', ['feature-state', 'on'], false], 2, 0] } });
-  map.addSource('t-flows', { type: 'geojson', data: fc([]) });
-  map.addLayer({ id: 't-flows', type: 'line', source: 't-flows', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': k.flow, 'line-width': ['get', 'w'], 'line-opacity': 0.62 } });
+  map.addSource('t-flows', { type: 'geojson', data: fc([]), tolerance: 0.2 });
+  map.addLayer({ id: 't-flows', type: 'line', source: 't-flows', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'tint'], 1, k.arrive, k.flow], 'line-width': ['get', 'w'], 'line-opacity': ['get', 'o'] } });
+  // Ports the medicine goes through: a ring as big as the trade.
+  map.addSource('t-gates', { type: 'geojson', data: fc([]) });
+  map.addLayer({ id: 't-gates', type: 'circle', source: 't-gates', paint: { 'circle-color': k.flow, 'circle-opacity': 0.12, 'circle-stroke-color': k.flow, 'circle-stroke-width': 1.2, 'circle-stroke-opacity': 0.8, 'circle-radius': ['+', 3, ['*', 10, ['sqrt', ['get', 'part']]]] } });
   map.addSource('t-ports', { type: 'geojson', data: fc(ports.map((p, i) => point(p.at, { i, calls: p.calls }))) });
   map.addLayer({ id: 't-ports', type: 'circle', source: 't-ports', paint: { 'circle-color': k.port, 'circle-opacity': 0.75, 'circle-stroke-color': k.ring, 'circle-stroke-width': 0.8, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 1.2, ['*', 0.075, ['sqrt', ['get', 'calls']]]], 6, ['+', 3, ['*', 0.2, ['sqrt', ['get', 'calls']]]]] } });
   map.addSource('t-pass', { type: 'geojson', data: fc(passages.map((p, i) => point(p.at, { i, name: p.name, ships: p.ships, change: p.change, said: `${p.name}\n${perDay(p.ships)} a day`, lead: telling.includes(p) || (!isPhone() && LANDMARKS.includes(p.name)), rank: telling.includes(p) ? 0 : i + 1 }))) });
@@ -121,12 +125,68 @@ export async function startTrade(map, ui, start = {}) {
   map.addLayer({ id: 't-firm-name', type: 'symbol', source: 't-firms', minzoom: 2.6, layout: { 'text-field': ['get', 'name'], 'text-font': ['NotoSans-Medium'], 'text-size': 11.5, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 1, 'text-justify': 'auto', 'text-padding': 4, 'symbol-sort-key': ['-', 0, ['get', 'usd']] }, paint: text() });
   const vis = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
 
-  function flows(rows, most = 60) {
-    const max = Math.max(1, ...rows.map((r) => r[2]));
-    map.getSource('t-flows').setData(fc(rows.slice(0, most).filter(([a, b]) => land.has(a) && land.has(b)).map(([a, b, v]) => ({
-      type: 'Feature', properties: { a, b, v, w: 0.8 + 5 * Math.sqrt(v / max) }, geometry: { type: 'LineString', coordinates: arc(land.get(a).at, land.get(b).at) },
-    }))));
+  // ---------- medicine on the move ----------
+  // Every known flow with its likely way (pipeline/routes.py). Without that
+  // file, the biggest flows are drawn straight from country to country.
+  const gates = (ways?.ports || []).map(([name, x, y, out, inn]) => ({ name, at: [x, y], out, inn }));
+  const trips = (ways ? ways.routes : (meds?.flows || []).map((f) => [...f, null, null, [], []]))
+    .filter(([a, b]) => land.has(a) && land.has(b))
+    .map(([a, b, v, p, q, via, steps]) => ({ a, b, v, via, id: `${a}-${b}`, from: gates[p] || null, into: gates[q] || null, steps }));
+  function wayOf(t) {
+    if (t.path) return t.path;
+    if (!t.from) return (t.path = smooth(arc(land.get(t.a).at, land.get(t.b).at, 12)));
+    const sea = [];
+    for (const n of t.steps) sea.push(...(n > 0 ? ways.lines[n - 1] : [...ways.lines[-n - 1]].reverse()));
+    return (t.path = smooth([land.get(t.a).at, t.from.at, ...sea, t.into.at, land.get(t.b).at]));
   }
+  const flow = createFlow(map, 't-arrows');
+  if (flow.layer) map.addLayer(flow.layer);
+  let special = false; // showing one thing's flows, not the world's
+  // list: trips. side: which of two colours a trip gets (0 leaving, 1 arriving); without it, it changes on the way.
+  function flows(list, side = null) {
+    const world = list === trips;
+    const max = Math.max(1, ...list.map((t) => t.v));
+    // All flows as faint lines, so shared sea lanes glow, with arrows on them; phones leave out the smallest.
+    const lead = world && isPhone() ? list.slice(0, 120) : [...list];
+    if (world) for (const t of list) if (t.a === 'IND' && !lead.includes(t)) lead.push(t);
+    const tint = (t) => (side ? side(t) : null);
+    const room = Math.min(210, 46 + 2.6 * list.length); // the more flows share the view, the further apart their arrows
+    map.getSource('t-flows').setData(fc(list.map((t) => ({
+      type: 'Feature', properties: { id: t.id, v: t.v, tint: tint(t) ?? 0, w: 0.7 + (world ? 3.2 : 4) * Math.sqrt(t.v / max), o: world ? 0.13 + 0.2 * Math.sqrt(t.v / max) : 0.42 }, geometry: { type: 'LineString', coordinates: lngLat(wayOf(t)) },
+    }))));
+    flow.set(lead.map((t) => ({ path: wayOf(t), value: t.v / max, tint: tint(t), many: list.length > 3, space: world ? 60 + 100 * (1 - Math.sqrt(t.v / max)) : room })));
+    const sums = new Map();
+    for (const t of list) for (const g of [t.from, t.into]) if (g) sums.set(g, (sums.get(g) || 0) + t.v);
+    const top = Math.max(1, ...sums.values());
+    map.getSource('t-gates').setData(fc([...sums].map(([g, v]) => point(g.at, { name: g.name, part: v / top }))));
+    special = !world;
+  }
+  // Which way a trip goes through a passage: 0 for north or east, 1 for south or west.
+  function heading(t, p) {
+    const at = lngLat(wayOf(t));
+    let best = 1e9, n = 1;
+    at.forEach(([x, y], i) => {
+      const dx = ((((x - p.at[0]) % 360) + 540) % 360) - 180;
+      const d = dx * dx + (y - p.at[1]) ** 2;
+      if (i && d < best) [best, n] = [d, i];
+    });
+    const [a, b] = [at[Math.max(0, n - 2)], at[Math.min(at.length - 1, n + 2)]];
+    return [b[0] - a[0], b[1] - a[1]];
+  }
+  function twoWays(p) {
+    const list = passing(p.id);
+    const go = new Map(list.map((t) => [t, heading(t, p)]));
+    const upright = [...go.values()].reduce((s, [x, y]) => s + Math.abs(y) - Math.abs(x), 0) > 0;
+    const side = (t) => (go.get(t)[upright ? 1 : 0] > 0 ? 1 : 0);
+    return { list, side, names: upright ? ['Southbound', 'Northbound'] : ['Westbound', 'Eastbound'] };
+  }
+  const redrawFlows = () => flows(trips);
+  const passing = (id) => trips.filter((t) => t.via.includes(id));
+  const using = (name) => trips.filter((t) => t.from?.name === name || t.into?.name === name);
+  const worth = (list) => list.reduce((n, t) => n + t.v, 0);
+  const about = (v) => `about ${cash(v)}`;
+  const GUESS = 'The way is an estimate: the usual shortest one by land or sea. Trade figures do not say how much went by air, and costly medicine often does.';
+  const tripRows = (list, n = 6) => `<ul class="rows">${list.slice(0, n).map((t) => `<li><button type="button" data-pick="flow:${t.id}"><span class="who">${esc(nick(t.a))} <span class="to">to</span> ${esc(nick(t.b))}</span><span class="num"><b>${esc(cash(t.v))}</b></span></button></li>`).join('')}</ul>`;
   // Colours the countries by a value and names the biggest. Returns the breaks for the key.
   function shade(value, names = 14) {
     const vals = new Map([...land.keys()].map((iso) => [iso, value ? value(iso) : null]));
@@ -145,7 +205,7 @@ export async function startTrade(map, ui, start = {}) {
   const row = (kind, id, name, sub, mid, value, change) => `<li><button type="button" data-pick="${kind}:${esc(id)}"><span class="who">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${mid || ''}<span class="num"><b>${esc(value)}</b>${change || ''}</span></button></li>`;
   const list = (rows) => `<ul class="rows">${rows.join('')}</ul>`;
   const recent36 = (p) => Object.values(p.months).slice(-36);
-  const passRow = (p) => row('passage', p.id, p.name, '', spark(recent36(p)), perDay(p.ships), moved(p.change));
+  const passRow = (p) => row('passage', p.id, p.name, ways?.passages[p.id] >= 1000 ? `${cash(ways.passages[p.id])} medicine` : '', spark(recent36(p)), perDay(p.ships), moved(p.change));
   const firmRow = (f) => row('firm', f.id, f.name, nick(f.country), f.run.length > 2 ? spark(f.run.map((r) => r[1])) : '', f.usd == null ? own(f.sales, f.currency) : cash(f.usd), moved(f.change));
   const gone = (what) => `<p class="hint">${esc(what)} could not be read from its source this week. It is tried again every Monday.</p>`;
   const yearTicks = (pts) => Object.fromEntries(pts.map(([m], i) => [i, m]).filter(([, m]) => m.endsWith('-01') && Number(m.slice(0, 4)) % 2 === 0).map(([i, m]) => [i, m.slice(0, 4)]));
@@ -188,6 +248,8 @@ export async function startTrade(map, ui, start = {}) {
       say(`firm:${f[0].id}`, `<b>${esc(f[0].name)}</b> grew most: sales up ${Math.round(f[0].change)}% in a year`);
       if (f.at(-1).change < 0) say(`firm:${f.at(-1).id}`, `<b>${esc(f.at(-1).name)}</b> fell most: sales down ${Math.abs(f.at(-1).change).toFixed(1)}%`);
     }
+    const lane = passages.map((p) => [p, ways?.passages[p.id] || 0]).sort((a, b) => b[1] - a[1])[0];
+    if (lane?.[1]) say(`passage:${lane[0].id}`, `<b>${esc(lane[0].name)}</b> has the most medicine on its way through: ${about(lane[1])} a year (estimate)`);
     if (meds) say('', `<b>Medicine trade</b> is ${meds.growth >= 0 ? 'up' : 'down'} ${Math.round(Math.abs(meds.growth))}% since ${meds.years[0]}`);
     if (india) say('country:IND', `<b>India</b> is seller number ${rankOf('IND', 'x')} of medicine and buyer number ${rankOf('IND', 'm')}`);
     if (gauge.length) say('', `<b>Supply chain strain</b> is ${strain(gauge.at(-1)[1])} (${esc(month(`${gauge.at(-1)[0]}-01`))})`);
@@ -214,7 +276,7 @@ export async function startTrade(map, ui, start = {}) {
     firms: ['Company results', companies.length ? quarter(companies[0].start, companies[0].end) : '', () => (companies.length ? `${Object.entries(GROUPS).map(([g, t]) => `<h4><i style="background:var(--${g})"></i>${t}</h4>${list(companies.filter((f) => f.group === g).map(firmRow))}`).join('')}<p class="note">Sales in the latest quarter and the change in a year. SEC filings and company reports. Not investment advice</p>` : gone('Company results'))],
     ports: ['Busiest ports', 'ships in 4 weeks', () => (ports.length ? `${list(ports.slice(0, 25).map((p) => row('port', p.name, p.name, nick(p.iso), '', p.calls.toLocaleString('en-GB'), moved(pct(p.calls, p.ago)))))}<p class="note">${JUMP}</p>` : gone('Ports'))],
     meds: ['Medicine trade', onMap('meds'), () => (meds ? compare('meds') : gone('Medicine trade'))],
-    pairs: ['Medicine flows', String(year || ''), () => (meds ? `<ul class="rows">${meds.flows.slice(0, 25).map(([a, b, v]) => `<li><button type="button" data-pick="country:${a}"><span class="who">${esc(nick(a))} <span class="to">to</span> ${esc(nick(b))}</span><span class="num"><b>${esc(cash(v))}</b></span></button></li>`).join('')}</ul>` : gone('Medicine trade'))],
+    pairs: ['Medicine flows', String(year || ''), () => (meds ? `${tripRows(trips, 30)}<p class="note">Tap one to follow it. ${GUESS}</p>` : gone('Medicine trade'))],
     strain: ['Supply strain', gauge.length ? month(`${gauge.at(-1)[0]}-01`) : '', () => (gauge.length ? '<div class="chart" id="t-pressure"></div><p class="note">0 is normal; higher means more delay and cost. New York Fed</p>' : gone('Supply chain strain'))],
     care: ['Health care', onMap('care'), () => (care ? compare('care') : gone('Health figures'))],
     bank: ['Logistics', onMap('bank'), () => (bank ? compare('bank') : gone('Logistics'))],
@@ -228,7 +290,41 @@ export async function startTrade(map, ui, start = {}) {
     for (const [id, p] of land) map.setFeatureState({ source: 't-land', id: p.n }, { on: id === iso });
   }
   const near = (at, zoom) => flyTo(map, { center: at, zoom: Math.max(zoom, Math.min(map.getZoom(), 4.5)) });
+  const sum = (list, side, n) => worth(list.filter((t) => side(t) === n));
+  const medicineHere = (list, verb, side, names) => (list.length ? `<h3>Medicine on its way</h3><p>${worth(list) >= 1 ? `<strong>${esc(about(worth(list)).replace(/^a/, 'A'))}</strong> a year ${verb}, in ${list.length} flow${list.length > 1 ? 's' : ''} between countries.` : ''}</p>${side ? `<p class="ways">${[0, 1].map((n) => `<span><i class="way ${n ? 'in' : 'out'}"></i>${names[n]} <b>${esc(cash(sum(list, side, n)))}</b></span>`).join('')}</p>` : ''}${tripRows(list, 5)}<p class="note">${GUESS}</p>` : '');
   const cards = {
+    flow(id, fly) {
+      const t = trips.find((x) => x.id === id);
+      if (!t) return false;
+      const back = trips.find((x) => x.id === `${t.b}-${t.a}`);
+      flows([t]);
+      if (fly) {
+        const at = lngLat(wayOf(t));
+        const [xs, ys] = [at.map((p) => p[0]), at.map((p) => p[1])];
+        const wide = Math.max(Math.max(...xs) - Math.min(...xs), 1.6 * (Math.max(...ys) - Math.min(...ys)));
+        near([(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2], Math.max(1.3, Math.min(4.6, 1.3 + Math.log2(115 / Math.max(wide, 1)))));
+      }
+      const share = (iso, side) => {
+        const whole = meds?.countries[iso]?.[side].at(-1);
+        return whole ? ` (${Math.round((100 * t.v) / whole)}% of all it ${side === 'x' ? 'sells' : 'buys'} abroad)` : '';
+      };
+      const stops = [nameOf(t.a), ...(t.from ? [`Port of ${t.from.name}`, ...t.via.map((i) => passages.find((p) => p.id === i)?.name).filter(Boolean), `Port of ${t.into.name}`] : []), nameOf(t.b)];
+      ui.showDetail(`${nick(t.a)} to ${nick(t.b)}`, `
+        <p><strong>${esc(money(t.v))}</strong> of medicine in ${year}.</p>
+        ${kv([[`Out of ${nameOf(t.a)}`, `${esc(cash(t.v))}${share(t.a, 'x')}`], [`Into ${nameOf(t.b)}`, `${esc(cash(t.v))}${share(t.b, 'm')}`], ...(back ? [['The other way', cash(back.v)]] : [])])}
+        <h3>Likely way</h3><ol class="stops">${stops.map((n) => `<li>${esc(n)}</li>`).join('')}</ol>
+        <p class="note">${t.from ? GUESS : 'Neighbours on one landmass: drawn over land. Trade figures do not say how much went by road, rail or air.'} UN Comtrade; sea lanes from searoute.</p>
+        <p class="acts">${[t.a, t.b].map((i) => `<button type="button" class="link" data-pick="country:${i}">All flows of ${esc(nameOf(i))}</button>`).join('')}</p>`);
+      return true;
+    },
+    // A tap on a sea lane: everything that shares it.
+    lane(ids) {
+      const list = trips.filter((t) => ids.split(',').includes(t.id));
+      if (!list.length) return false;
+      flows(list);
+      ui.showDetail('Medicine lane', medicineHere(list, 'shares this stretch'));
+      return true;
+    },
     passage(id, fly) {
       const p = passages.find((x) => x.id === id);
       if (!p) return false;
@@ -237,8 +333,11 @@ export async function startTrade(map, ui, start = {}) {
       const pts = Object.entries(p.months);
       const years = {};
       for (const [m, v] of pts) (years[m.slice(0, 4)] ||= []).push(v);
+      const med = twoWays(p);
+      if (med.list.length) flows(med.list, med.side);
       ui.showDetail(p.name, `
         <p><strong>${perDay(p.ships)} ships a day</strong>, ${words(p.change)}${p.ago != null ? ` (${perDay(p.ago)} then)` : ''}.</p>
+        ${medicineHere(med.list, 'goes this way', med.side, med.names)}
         <div class="chart" id="t-chart"></div>
         <p class="note">Average ships a day, by month, since 2019.</p>
         ${kv([...kinds.map(([n, v]) => [`${n} a day`, perDay(v)]), ['Cargo a day (estimate)', `${big(p.tonnes)} tonnes`], ...(p.goods.length ? [['Main goods', p.goods.slice(0, 2).join(', ')]] : [])])}
@@ -252,7 +351,10 @@ export async function startTrade(map, ui, start = {}) {
       if (!p) return false;
       if (fly) near(p.at, 4.2);
       const ch = p.ago ? (100 * (p.calls - p.ago)) / p.ago : null;
+      const side = (t) => (t.from?.name === name ? 0 : 1);
+      if (using(name).length) flows(using(name), side);
       ui.showDetail(`Port of ${p.name}`, `<p><strong>${p.calls.toLocaleString('en-GB')} ships</strong> called in four weeks, ${words(ch)}.</p>
+        ${medicineHere(using(name), 'goes through here', side, ['Going out', 'Coming in'])}
         ${kv([['Country', nameOf(p.iso)], ['Container ships', p.boxes.toLocaleString('en-GB')], ['Tankers', p.tankers.toLocaleString('en-GB')], ['Goods in (estimate)', `${big(p.inn * 1000)} tonnes`], ['Goods out (estimate)', `${big(p.out * 1000)} tonnes`]])}
         <p class="note">Four weeks to ${date(ships.ports_to)}. Source: IMF PortWatch.${Math.abs(ch ?? 0) > 30 ? ` ${JUMP}` : ''}</p>`);
       return true;
@@ -276,17 +378,18 @@ export async function startTrade(map, ui, start = {}) {
       const d = meds?.countries[iso];
       if (fly) near(p.at, 2.4);
       focus(iso);
-      if (d?.to.length || d?.from.length) flows([...d.to.map(([b, v]) => [iso, b, v]), ...d.from.map(([a, v]) => [a, iso, v])]);
+      const own = trips.filter((t) => t.a === iso || t.b === iso);
+      if (own.length) flows(own, (t) => (t.a === iso ? 0 : 1));
       const calls = ships?.by_country[iso];
       const here = companies.filter((f) => f.country === iso);
-      const part = (rows) => list(rows.slice(0, 5).map(([i, v]) => row('country', i, nameOf(i), '', '', money(v))));
+      const part = (rows, out) => list(rows.slice(0, 5).map(([i, v]) => row('flow', out ? `${iso}-${i}` : `${i}-${iso}`, nameOf(i), '', '', money(v))));
       const covered = COUNTRIES.find((x) => (iso === 'IND' ? x.code === '' : x.iso3 === iso || { SGP: 'sg', NZL: 'nz', AUS: 'au' }[iso] === x.code));
       const rows = factRows(facts, iso);
       const jumped = calls?.[1] && Math.abs(pct(calls[0], calls[1])) > 30;
-      ui.showDetail(p.name, `${rows.length ? factTable(rows) : '<p class="note">No figures for this place in these sources.</p>'}
+      ui.showDetail(p.name, `${d?.to.length ? `<h3><i class="way out"></i>Sells medicine to</h3>${part(d.to, true)}` : ''}
+        ${d?.from.length ? `<h3><i class="way in"></i>Buys medicine from</h3>${part(d.from)}` : ''}
+        ${rows.length ? factTable(rows) : '<p class="note">No figures for this place in these sources.</p>'}
         ${calls?.[1] ? `<p class="note">Ships calling: ${jumped ? `${calls[1].toLocaleString('en-GB')} a year ago. ${JUMP}` : words(pct(calls[0], calls[1]))}</p>` : ''}
-        ${d?.to.length ? `<h3>Sells medicine to</h3>${part(d.to)}` : ''}
-        ${d?.from.length ? `<h3>Buys medicine from</h3>${part(d.from)}` : ''}
         ${here.length ? `<h3>Companies based here</h3>${list(here.slice(0, 6).map(firmRow))}` : ''}
         ${covered ? `<p><button type="button" class="link" data-map="${covered.code}">Open the pharmacy map of ${esc(covered.name)}</button></p>` : ''}
         <p><button type="button" class="link" data-compare="${iso}">Compare with another country</button></p>`);
@@ -294,15 +397,15 @@ export async function startTrade(map, ui, start = {}) {
     },
   };
   function pick(kind, id, fly = true) {
-    if (picked?.[0] === 'country') focus(null);
-    const had = picked?.[0] === 'country';
+    focus(null);
+    const had = special;
+    special = false;
     picked = [kind, id];
     if (!cards[kind]?.(id, fly)) picked = null;
-    if (had && picked?.[0] !== 'country') redrawFlows();
+    if (had && !special) redrawFlows();
     save();
     return !!picked;
   }
-  const redrawFlows = () => flows(meds?.flows || [], 45);
 
   // ---------- putting it together ----------
   const board = el('board');
@@ -349,7 +452,7 @@ export async function startTrade(map, ui, start = {}) {
 
   function save() {
     if (map.signal.aborted) return;
-    const q = new URLSearchParams({ view: 'trade', ...(picked ? { pick: picked.join(':') } : {}) });
+    const q = new URLSearchParams({ view: 'trade', ...(picked && picked[0] !== 'lane' ? { pick: picked.join(':') } : {}) });
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q.toString().replace(/%3A/g, ':')}`);
   }
   // The colours of the countries, and the key that explains everything on the globe.
@@ -364,7 +467,8 @@ export async function startTrade(map, ui, start = {}) {
     ui.legend.innerHTML = `<div class="legend-title">Countries: ${esc(m.label.toLowerCase())}</div>
       <div class="ramp">${k.steps.map((x) => `<span style="background:${x}"></span>`).join('')}</div>
       <div class="ends"><span>${s.vals.length ? esc(m.fmt(Math.min(...s.vals))) : ''}</span><span>${s.vals.length ? esc(m.fmt(Math.max(...s.vals))) : ''}</span></div>
-      <div class="dots">${dot(k.down, 'Route down over 10%')}${dot(k.flat, 'Little change')}${dot(k.up, 'Up over 10%')}${dot(k.flow, 'Medicine flow')}${dot(k.port, 'Port')}</div>`;
+      <div class="dots">${dot(k.down, 'Route down over 10%')}${dot(k.flat, 'Little change')}${dot(k.up, 'Up over 10%')}${dot(k.port, 'Port')}</div>
+      ${trips.length ? `<div class="way-key"><span>Seller</span><i style="--from:${k.flow};--to:${k.arrive}"></i><span>Buyer</span></div><p class="note">Arrows carry medicine from seller to buyer. Bigger arrows, more money.</p>` : ''}`;
   }
   function drawCharts() {
     const pts = gauge;
@@ -373,6 +477,7 @@ export async function startTrade(map, ui, start = {}) {
   function toggle(id) {
     on[id] = !on[id];
     for (const l of LAYERS.find((x) => x[0] === id)[3]) vis(l, on[id]);
+    if (id === 'flows') flow.show(on.flows);
     const b = tabs.querySelector(`[data-show=${id}]`);
     b.classList.toggle('on', on[id]);
     b.setAttribute('aria-pressed', String(on[id]));
@@ -401,10 +506,9 @@ export async function startTrade(map, ui, start = {}) {
   for (const host of [tabs, el('panel'), board]) host.addEventListener('click', clicks, { signal: map.signal });
   for (const host of [el('panel'), board]) host.addEventListener('change', changes, { signal: map.signal });
   window.addEventListener('ad:detail-closed', () => {
-    const was = picked;
     picked = null;
     focus(null);
-    if (was?.[0] === 'country') redrawFlows();
+    if (special) redrawFlows();
     save();
   }, { signal: map.signal });
 
@@ -421,6 +525,14 @@ export async function startTrade(map, ui, start = {}) {
       return ['port', ports[i].name, `${ports[i].name}: ${ports[i].calls.toLocaleString('en-GB')} ships in four weeks`];
     }
     const g = map.queryRenderedFeatures(at, { layers: ['t-fill'] })[0];
+    if (!g || special) {
+      const lanes = on.flows ? [...new Map(map.queryRenderedFeatures([[at.x - 5, at.y - 5], [at.x + 5, at.y + 5]], { layers: ['t-flows'] }).map((x) => [x.properties.id, x.properties.v]))].sort((a, b) => b[1] - a[1]) : [];
+      if (lanes.length === 1) {
+        const t = trips.find((x) => x.id === lanes[0][0]);
+        return ['flow', t.id, `${nick(t.a)} to ${nick(t.b)}: ${cash(t.v)} of medicine`];
+      }
+      if (lanes.length) return ['lane', lanes.map((x) => x[0]).join(','), `${lanes.length} medicine flows, about ${cash(lanes.reduce((n, x) => n + x[1], 0))} a year`];
+    }
     if (!g) return null;
     const iso = g.properties.id;
     const v = valueOf(measure)(iso);
@@ -462,7 +574,9 @@ export async function startTrade(map, ui, start = {}) {
     map.setPaintProperty('t-fill', 'fill-color', step());
     map.setPaintProperty('t-line', 'line-color', c.neighbourLine);
     map.setPaintProperty('t-focus', 'line-color', c.focus);
-    map.setPaintProperty('t-flows', 'line-color', k.flow);
+    map.setPaintProperty('t-flows', 'line-color', ['match', ['get', 'tint'], 1, k.arrive, k.flow]);
+    for (const p of ['circle-color', 'circle-stroke-color']) map.setPaintProperty('t-gates', p, k.flow);
+    flow.colors(k.flow, k.arrive, c.space);
     map.setPaintProperty('t-ports', 'circle-color', k.port);
     map.setPaintProperty('t-pass', 'circle-color', tone('change'));
     map.setPaintProperty('t-firms', 'circle-color', ['match', ['get', 'group'], 'maker', k.maker, 'seller', k.seller, k.mover]);
@@ -473,7 +587,7 @@ export async function startTrade(map, ui, start = {}) {
 
   el('soon').innerHTML = [
     ['Live ship positions', 'free live tracking for the whole world does not exist; these counts are updated weekly'],
-    ['Medicines on their own at sea', 'open data shows how much cargo moves, not what is inside each container'],
+    ['Medicines on their own at sea', 'open data shows how much cargo moves, not what is inside each container, so the ways drawn here are the usual ones, not tracked shipments'],
     ['Medicine trade by month', 'the open world table is yearly; months are published country by country'],
     ['More companies', 'large private companies do not publish quarterly results'],
   ].map(([t, why]) => `<li><strong>${esc(t)}</strong><span>${esc(why)}</span></li>`).join('');
@@ -482,10 +596,12 @@ export async function startTrade(map, ui, start = {}) {
   if (meds) addCredit('t-un', 'Medicine trade: Source: <a href="https://comtradeplus.un.org" target="_blank" rel="noopener">UN Comtrade</a>, product group HS 30');
   if (companies.length) addCredit('t-sec', 'Company results: US Securities and Exchange Commission (EDGAR) and the companies\' own reports; exchange rates: US Treasury');
   if (bank) addCredit('t-wb', 'Logistics: World Bank, World Development Indicators (CC BY 4.0)');
+  if (ways) addCredit('t-ways', 'Sea lanes: <a href="https://github.com/genthalili/searoute-py" target="_blank" rel="noopener">searoute</a> (Apache 2.0), from the lane network of Oak Ridge National Laboratory and Eurostat. The way of each medicine flow is an estimate');
   addCredit('t-land', 'Borders: Survey of India for India, Natural Earth elsewhere');
 
   ui.head({ title: 'World trade', sub: 'Ships, medicine and money on the move', stats: [] });
   arrange();
+  flow.colors(k.flow, k.arrive, c.space);
   redrawFlows();
   colour();
   drawCharts();
@@ -505,5 +621,5 @@ export async function startTrade(map, ui, start = {}) {
       ...[...land.values()].filter((p) => hit(p.name)).slice(0, 4).map((p) => ({ pic: 'globe', label: `${p.name}: trade`, sub: 'World trade', run: () => pick('country', p.id) })),
     ];
   }
-  return { pick, find, toggle, data: { ships, meds, firms, bank } };
+  return { pick, find, toggle, flow, data: { ships, meds, firms, bank, routes: ways } };
 }

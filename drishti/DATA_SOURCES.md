@@ -76,6 +76,7 @@ Bangladesh, Sri Lanka, Nepal, United Arab Emirates, Saudi Arabia, Qatar, Kuwait,
 | Exchange rates | US Treasury, Reporting Rates of Exchange | US government data, public domain | Turning other currencies into dollars at the quarter's end | Weekly |
 | Logistics score, containers, air cargo | World Bank, World Development Indicators (LP.LPI.OVRL.XQ, IS.SHP.GOOD.TU, IS.AIR.GOOD.MT.K1) | CC BY 4.0 | Comparing countries | Weekly; the latest year for each country is shown (the score is from 2022 for most) |
 | Country shapes | Survey of India for India, Natural Earth (India point of view) for the rest | CC BY 4.0; public domain | The World trade map | `pipeline/trademap.py`, kept in the repo |
+| Sea lanes, for the likely way of each medicine flow | https://github.com/genthalili/searoute-py | Apache 2.0; the lane network goes back to Oak Ridge National Laboratory and Eurostat | Whole world. An estimate: the usual shortest way between main container ports, not tracked shipments; the share that flew is not known | Python package, no download at build time |
 
 ## Planned
 

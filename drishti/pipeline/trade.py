@@ -19,6 +19,7 @@ Sources (details and terms in DATA_SOURCES.md):
   numbers there, pipeline/seeds/trade/results.csv, read from their own reports
 - exchange rates: US Treasury, Reporting Rates of Exchange
 - logistics by country: World Bank
+- routes.json: the likely way of every big medicine flow, see routes.py
 """
 import argparse
 import csv
@@ -488,17 +489,27 @@ def main():
     bank = keep("logistics", args, logistics(codes))
     firms = companies((filed or {}).get("companies"), (table or {}).get("rates"))
 
+    ways = None
+    if meds and ships:
+        try:
+            import routes
+            ways = routes.build(meds, ships, json.loads((ROOT / "public" / "basemap" / "world-trade.json").read_text())["features"])
+            note("routes", True, f"{len(ways['routes'])} flows, {ways['known'] / ways['world']:.0%} of the trade")
+        except Exception as exc:  # the site then draws straight lines
+            note("routes", False, f"{type(exc).__name__}: {exc}")
+
     made = {
         "shipping": ships and {**ships, "pressure": gauge and gauge["months"]},
         "medicines": meds,
         "companies": firms and {"fetched": (filed or {}).get("fetched") or time.strftime("%Y-%m-%d"), "companies": firms},
         "logistics": bank,
+        "routes": ways,
     }
     for name, data in made.items():
         path = out / f"{name}.json"
         path.unlink(missing_ok=True)
         if data:
-            path.write_text(json.dumps(data, separators=(",", ":")))
+            path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
             print(f"{path.name}: {path.stat().st_size // 1024} KB")
     ready = [k for k, v in made.items() if v]
     (out / "meta.json").write_text(json.dumps({"built": time.strftime("%Y-%m-%d"), "ready": ready, "sources": status}, indent=1))

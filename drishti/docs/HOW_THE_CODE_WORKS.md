@@ -47,6 +47,8 @@ The background map of India (`public/basemap/`) is made once by `pipeline/basema
 | `src/medicine.js` | The medicine check and the drug alert layer |
 | `src/ask.js`, `src/askRules.js` | The "Ask" box: plain questions answered by simple rules |
 | `src/trade.js` | World trade: one dashboard around the globe on a computer (`ZONES` says what goes where), one scroll on a phone (`ORDER`) |
+| `src/flow.js` | The moving arrows: a clear WebGL sheet over the globe that follows its camera; `set()` takes the paths |
+| `pipeline/routes.py` | Works out the likely way of every medicine flow: ports, sea lanes, passages |
 | `src/charts.js` | The small line and column charts in the cards |
 | `src/style.css` | All the looks |
 
@@ -60,6 +62,7 @@ Green means well served, red means underserved, grey means no data. Classes are 
 
 - `test_pipeline.py`: the data build, offline, including a check that India's outline is the official one.
 - `test_atlas.py`: the worldwide build (people per region, double listings, odd shapes).
+- `test_routes.py`: well-known ways (India to the US goes through Suez and Gibraltar).
 - `test_trade.py`: the World trade data build, on small samples of real filings and port data.
 - `ask.test.mjs`: the Ask rules.
 - `browser_check.py` and `phase_checks.py`: open the page at phone and laptop size, click through, and fail on any error.

@@ -130,3 +130,7 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 
 ## Version 2.0.1
 - Changed `pipeline/atlas.py`, `tests/test_atlas.py`, `package.json`, CHANGELOG, DATA_SOURCES
+
+## Version 2.1.0
+- Added `drishti/pipeline/routes.py` (the likely way of every medicine flow), `src/flow.js` (the moving arrows), `tests/test_routes.py`
+- Changed `src/trade.js`, `src/style.css`, `pipeline/trade.py`, `pipeline/requirements.txt` (searoute, Apache 2.0), `tests/phase_checks.py`, `package.json`, CHANGELOG, DATA_SOURCES, README, `docs/HOW_THE_CODE_WORKS.md`, `public/llms.txt`

@@ -24,7 +24,7 @@ All under https://falakpatel.com/aushadhi-drishti/data/
 
 - atlas.json: every country: people, share aged 65 and over, pharmacies, hospitals and clinics on open maps (a floor, not a full count), and WHO figures as [value, year]
 - world/{code}/regions.geojson and meta.json: one country by region
-- trade/shipping.json, trade/medicines.json, trade/companies.json, trade/logistics.json: the World trade figures, each with its dates (trade/meta.json lists which are there this week)
+- trade/shipping.json, trade/medicines.json, trade/companies.json, trade/logistics.json, trade/routes.json (the likely way of each medicine flow, an estimate): the World trade figures, each with its dates (trade/meta.json lists which are there this week)
 
 ## Share links
 

@@ -246,6 +246,19 @@ def trade_view(page, name):
     if "bank" in have:
         p2.evaluate("() => { const s = document.querySelector('[data-measure=bank]'); s.value = 'air'; s.dispatchEvent(new Event('change', { bubbles: true })); }")
         assert "air cargo" in p2.inner_text("#legend").lower(), "the map did not take the new measure"
+    if "routes" in have:  # medicine moves along its way, and ports, passages and countries show their own
+        p2.evaluate("document.querySelector('.tile[data-sec=pairs] [data-pick]').click()")
+        p2.wait_for_timeout(1800)
+        assert "likely way" in p2.inner_text("#detail").lower() and "pick=flow:" in p2.url, "a medicine flow does not open"
+        state = "() => window.__ad.trade.flow.state()"
+        one, _, two = p2.evaluate(state), p2.wait_for_timeout(700), p2.evaluate(state)
+        assert one["routes"] == 1 and two["arrows"] >= 1, f"the arrows of one flow are missing: {two}"
+        assert two["clock"] > one["clock"], "the arrows stand still"
+        p2.evaluate("document.querySelector('.tile[data-sec=routes] [data-pick]').click()")
+        p2.evaluate("document.querySelector('[data-show=flows]').click()")
+        p2.wait_for_timeout(500)
+        assert not p2.evaluate(state)["running"], "switched off, the arrows still use power"
+        p2.evaluate("document.querySelector('[data-show=flows]').click()")
     if have:  # a shared link opens the same card
         link, title = p2.url, p2.inner_text("#detail-title")
         p2.goto(link, wait_until="networkidle")
