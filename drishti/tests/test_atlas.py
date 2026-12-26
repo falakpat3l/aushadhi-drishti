@@ -59,6 +59,16 @@ class Atlas(unittest.TestCase):
         self.assertEqual((rows[0]["pharmacies"], rows[0]["hospitals"]), (2, 1))
         self.assertEqual(got["AAA"]["pharmacy"][0][2], "A")
 
+    def test_european_drugstores_are_not_pharmacies(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            pq.write_table(pa.table({"cat": ["pharmacy", "drugstore"], "lon": [1.0, 2.0], "lat": [1.0, 2.0], "name": ["Rosen Apotheke", "Drogerie"], "sure": [0.9, 0.9]}), f"{d}/p.parquet")
+            rows = [{"iso3": "DEU", "geom": box(0, 0, 10, 10)}]
+            atlas.sort_places(f"{d}/p.parquet", rows, {"DEU"})
+        self.assertEqual(rows[0]["pharmacies"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

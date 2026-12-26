@@ -53,7 +53,7 @@ KINDS = {
     "clinic": ["primary_care_or_general_clinic", "urgent_care_clinic", "walk_in_clinic", "community_health_center", "public_health_clinic", "pediatric_clinic", "mobile_clinic"],
 }
 CLOSE = 0.00136   # degrees, about 150 m: how near two listings of one place can be
-SURE = 0.5        # Overture's score for "this place exists", 0 to 1
+SURE = 0.6        # Overture's score for "this place exists", 0 to 1. At 0.6 the counts come closest to official ones
 NEAR_COAST = 0.05  # degrees: a dot just off a simplified coast belongs to the nearest region
 CATALOG = {c["iso3"]: c["code"] for c in world.CATALOG if c.get("iso3") and c["code"] not in ("", "eu")}
 CATALOG.update({"SGP": "sg", "NZL": "nz", "AUS": "au"})
@@ -271,7 +271,7 @@ def same_place(a, b, common, metres):
     return a <= b or b <= a
 
 
-def sort_places(path, regions):
+def sort_places(path, regions, no_drugstores=()):
     """Which region every place is in. Returns {iso3: {kind: [[lon, lat, name]]}} and counts on the regions."""
     import numpy as np
     import pyarrow.parquet as pq
@@ -293,13 +293,16 @@ def sort_places(path, regions):
         if where[n] >= 0:
             groups.setdefault((regions[where[n]]["iso3"], kind_of[t["cat"][n]]), []).append(named[n])
     common = {k: common_words(v) for k, v in groups.items()}
-    out, kept, check = {}, {}, {}
+    out, kept, check, left_out = {}, {}, {}, Counter()
     for r in regions:
         r.update(pharmacies=0, hospitals=0, clinics=0)
     for n in np.argsort(-np.array(t["sure"], dtype=float), kind="stable"):  # the surest copy of a place comes first
         if where[n] < 0:
             continue
         r, kind = regions[where[n]], kind_of[t["cat"][n]]
+        if t["cat"][n] == "drugstore" and r["iso3"] in no_drugstores:
+            left_out[r["iso3"]] += 1
+            continue
         narrow = max(0.05, math.cos(math.radians(lat[n])))
         x, y = int(lon[n] * narrow / CLOSE), int(lat[n] / CLOSE)
         near = (p for dx in (-1, 0, 1) for dy in (-1, 0, 1) for p in kept.get((kind, x + dx, y + dy), ()))
@@ -307,7 +310,7 @@ def sort_places(path, regions):
             continue
         kept.setdefault((kind, x, y), []).append(n)
         if kind == "pharmacy" and r["iso3"] in ("DEU", "FRA", "ESP", "ITA", "GBR", "JPN", "USA"):
-            for least in (0.5, 0.6, 0.7, 0.8, 0.9, 0.95):
+            for least in (0.6, 0.7, 0.8, 0.9, 0.95):
                 if t["sure"][n] >= least:
                     check.setdefault(r["iso3"], Counter())[least] += 1
         r[{"pharmacy": "pharmacies", "hospital": "hospitals", "clinic": "clinics"}[kind]] += 1
@@ -315,6 +318,8 @@ def sort_places(path, regions):
         out.setdefault(r["iso3"], {"pharmacy": [], "hospital": [], "clinic": []})[kind].append([round(lon[n], 4), round(lat[n], 4), name])
     for iso, k in check.items():  # to compare with the official numbers
         print(f"  {iso} pharmacies by how sure Overture is:", dict(k), flush=True)
+    if left_out:
+        print("  drugstores left out:", dict(left_out.most_common(8)), flush=True)
     return out
 
 
@@ -360,7 +365,9 @@ def collect(args):
     say("people counted:", f"{sum(r['people'] for r in regions):,}", "| not scaled:", off)
     release = json.loads(download(STAC, name="atlas_stac.json", refresh=True).read_text())["latest"]
     fetch_places(release, work / "places.parquet")
-    places = sort_places(work / "places.parquet", regions)
+    # In Europe a drugstore sells toiletries; medicines come from pharmacies.
+    europe = {iso for iso, c in everyone.items() if "Europe" in c["group"]}
+    places = sort_places(work / "places.parquet", regions, europe)
     say("places sorted from Overture", release)
 
     fresh = CACHE / "atlas-new"

@@ -253,6 +253,7 @@ button.plain, .line-form button { height: 40px; padding: 0 16px; border: 0; bord
 .tile .rows .num .delta { justify-content: flex-end; width: 51px; }
 .tile .rows .spark { width: 46px; height: 18px; }
 .headline .delta { white-space: nowrap; }
+.panel .headline .delta { white-space: normal; line-height: 1.35; }
 .pinit { flex: none; height: 24px; padding: 0 10px; border: 0; border-radius: 12px; background: var(--well); color: var(--accent); font-size: 12px; font-weight: 500; }
 .pinit:hover { background: var(--line); }
 .pinit.on { background: var(--tint); }

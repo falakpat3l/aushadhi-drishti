@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.1
+- Pharmacy counts from open maps are closer to the official ones: weaker listings are left out, and in Europe drugstores no longer count as pharmacies.
+
 ## 2.0.0
 Every country, and the cockpit look.
 - About 200 more countries and territories open on their own map, by state, province or district: people, the share aged 65 and over, pharmacies, hospitals and clinics. Regional population is a WorldPop estimate for 2025, scaled to the United Nations total for the country, and is labelled as an estimate. Countries that already used their own official population tables keep them.

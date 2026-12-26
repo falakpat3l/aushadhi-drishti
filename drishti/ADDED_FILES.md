@@ -127,3 +127,6 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 - Rewrote `src/theme.js` (views), `src/style.css` colours and lettering, `public/logo.svg`
 - Changed `index.html`, `src/main.js`, `src/countries.js`, `src/world.js`, `src/trade.js`, `src/data.js`, `src/icons.js`, `pipeline/world.py`, `pipeline/requirements.txt`, `package.json` (JetBrains Mono, SIL Open Font License), `tests/phase_checks.py`, `.github/workflows/drishti-pages.yml`, `public/llms.txt`, README, CHANGELOG, DATA_SOURCES, `docs/HOW_THE_CODE_WORKS.md`
 - The look (colours, corner marks, scope ring, view modes) follows God's Eye View by Bilawal Sidhu, MIT licence. Its name and logo are not used, and no file was copied.
+
+## Version 2.0.1
+- Changed `pipeline/atlas.py`, `tests/test_atlas.py`, `package.json`, CHANGELOG, DATA_SOURCES
