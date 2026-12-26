@@ -558,35 +558,44 @@ def add_measures(regions, points):
         r["access_rank"] = n
 
 
+_outlines = []
+
+
+def outlines(args):
+    """Every country's outline (India point of view), read once: [(properties, shape)]."""
+    if not _outlines:
+        countries = json.loads(download(f"{NE}/ne_10m_admin_0_countries_ind.geojson", name="ne_10m_countries_ind.geojson", offline=args.offline).read_text())
+        _outlines.extend((f["properties"], shape(f["geometry"]).buffer(0)) for f in countries["features"])
+    return _outlines
+
+
 def basemap(cfg, args):
     """Outline, neighbours and city names around the country (Natural Earth)."""
-    countries = json.loads(download(f"{NE}/ne_10m_admin_0_countries_ind.geojson", name="ne_10m_countries_ind.geojson", offline=args.offline).read_text())
     places = json.loads(download(f"{NE}/ne_50m_populated_places_simple.geojson", name="ne_50m_places.geojson", offline=args.offline).read_text())
     area = box(*cfg["bbox"]).buffer(2)
     own, near = None, []
-    for f in countries["features"]:
-        g = shape(f["geometry"]).buffer(0)
+    for props, g in outlines(args):
         if not g.intersects(area):
             continue
         g = g.intersection(area).simplify(0.002 if cfg["bbox"][2] - cfg["bbox"][0] < 20 else 0.02, preserve_topology=True)
-        if f["properties"].get("ADM0_A3") == cfg["iso3"]:
+        if props.get("ADM0_A3") == cfg["iso3"]:
             own = g
         else:
-            near.append({"name": f["properties"].get("NAME_EN") or f["properties"].get("NAME"), "geometry": mapping(g)})
+            near.append({"name": props.get("NAME_EN") or props.get("NAME"), "geometry": mapping(g)})
     labels = [[round(f["geometry"]["coordinates"][0], 3), round(f["geometry"]["coordinates"][1], 3), f["properties"]["name"], "city", int(f["properties"].get("scalerank") or 9)]
               for f in places["features"] if area.contains(Point(f["geometry"]["coordinates"][:2]))]
     return {"country": mapping(own) if own else None, "neighbours": near, "labels": labels}
 
 
-def write(code, cfg, regions, points, point_label, base, groups=None, weights=None):
-    out = OUT / "world" / code
+def write(code, cfg, regions, points, point_label, base, groups=None, weights=None, folder=None, detail=0.01):
+    out = (folder or OUT / "world") / code
     out.mkdir(parents=True, exist_ok=True)
     feats = []
     for r in regions:
         props = {k: v for k, v in r.items() if k not in ("geom", "key")}
         lp = r["geom"].representative_point()
         props["label"] = [round(lp.x, 4), round(lp.y, 4)]
-        feats.append(geo.feature(r["geom"], props, {"sg": 0.0005, "nz": 0.005}.get(code, 0.01)))
+        feats.append(geo.feature(r["geom"], props, {"sg": 0.0005, "nz": 0.005}.get(code, detail)))
     (out / "regions.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))
     if groups:
         gfeats = []

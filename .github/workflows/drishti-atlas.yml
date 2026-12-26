@@ -1,0 +1,57 @@
+# Monthly worldwide job for aushadhi-drishti: pharmacies, hospitals and clinics
+# (Overture Maps), people and ages (WorldPop) for every country, split into
+# states and provinces. About 2 GB of downloads, kept apart so the site build
+# never waits for them. The result is saved in a cache that the site build
+# (drishti-pages.yml) reads, and that build runs again when this one is done.
+name: drishti atlas
+
+on:
+  schedule:
+    - cron: "41 19 3 * *"   # the 3rd of each month, 19:41 UTC (01:11 in India)
+  push:
+    branches: [main]
+    paths: ["drishti/pipeline/atlas.py", ".github/workflows/drishti-atlas.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drishti-atlas
+  cancel-in-progress: true
+
+jobs:
+  atlas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      PYTHONUNBUFFERED: "1"   # show progress as it happens
+    defaults:
+      run:
+        working-directory: drishti
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - name: Collect the worldwide sources and build every country
+        run: |
+          df -h . | tail -1
+          python pipeline/atlas.py --collect
+          ls pipeline/.cache/atlas/world | wc -l
+          python - <<'PY'
+          import json
+          d = json.load(open("pipeline/.cache/atlas/index.json"))
+          for c in sorted(d["countries"], key=lambda c: -c["people"]):
+              print(c["iso3"], c["code"], c["name"], c["regions"], c["people"], c["aged_65_plus"], c["pharmacies"], c["hospitals"], c["clinics"], "built" if c.get("built") else "own" if c.get("own") else "-", sep="|")
+          PY
+      - name: Save it for the site build
+        uses: actions/cache/save@v6
+        with:
+          path: drishti/pipeline/.cache/atlas
+          key: drishti-atlas-${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: atlas-index
+          path: drishti/pipeline/.cache/atlas/index.json
