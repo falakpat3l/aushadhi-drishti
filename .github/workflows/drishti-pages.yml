@@ -10,7 +10,7 @@ on:
   schedule:
     - cron: "23 2 * * 1"   # Mondays 02:23 UTC (07:53 in India)
   workflow_run:
-    workflows: ["drishti osm"]   # rebuild once the weekly OpenStreetMap job has new pharmacies
+    workflows: ["drishti osm", "drishti atlas"]   # rebuild once the bigger data jobs have something new
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -58,6 +58,12 @@ jobs:
           path: drishti/pipeline/.cache/osm-standard
           key: drishti-osm-none
           restore-keys: drishti-osm-
+      - name: Every other country (from the monthly drishti atlas job)
+        uses: actions/cache/restore@v6
+        with:
+          path: drishti/pipeline/.cache/atlas
+          key: drishti-atlas-none
+          restore-keys: drishti-atlas-
       - name: Data build (offline tests, then fetch and build)
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
@@ -71,9 +77,11 @@ jobs:
           fi
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.refresh }}" = "true" ]; then
             python pipeline/world.py --refresh
+            python pipeline/atlas.py --refresh
             python pipeline/trade.py --refresh
           else
             python pipeline/world.py
+            python pipeline/atlas.py
             python pipeline/trade.py
           fi
       - name: Upload data notes (which sources worked)

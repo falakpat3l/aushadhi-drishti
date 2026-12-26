@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+Every country, and the cockpit look.
+- About 200 more countries and territories open on their own map, by state, province or district: people, the share aged 65 and over, pharmacies, hospitals and clinics. Regional population is a WorldPop estimate for 2025, scaled to the United Nations total for the country, and is labelled as an estimate. Countries that already used their own official population tables keep them.
+- A profile for every country: pharmacists, doctors, nurses, hospital beds, health cover, health spending and life expectancy from the World Health Organization, next to medicine trade, ports and logistics, with the country's place in the world on each.
+- Compare: any two countries side by side on every figure both have. A comparison can be shared as a link.
+- A new look after God's Eye View, the project this one started from: a black cockpit with cyan instruments, a turning scope ring, corner marks, live position, height, heading and time. The eye button changes the view: Normal, Night vision, Thermal, Old screen, Black and white, Daylight.
+- The app can be installed on a phone or computer, and what you have opened once opens again without a connection.
+- World trade: a Health care list joins the board, and big yearly changes at ports now carry a caution where the count itself seems to have changed in 2026.
+- Honest about thin data: where open maps show far fewer pharmacies than there must be, the page says so and gives no ranking. Listings of one shop under two names count once.
+- Also lighter: the dots of a country download only when they are switched on.
+
 ## 1.5.0
 World trade is now one dashboard instead of five views.
 - Everything is on the globe at once: sea routes, ports, medicine flows and company head offices, over countries coloured by medicine trade or logistics. Buttons along the top hide or show each one.

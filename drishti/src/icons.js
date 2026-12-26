@@ -13,6 +13,8 @@ const PATHS = {
   pill: '<rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="m9.2 9.2 5.6 5.6"/>',
   firm: '<path d="M5 20.500V4.500h9v16M14 9.500h5v11M3 20.500h18M8 8.500h3M8 12.500h3M8 16.500h3"/>',
   truck: '<path d="M2.5 6h11.500v10.500H2.500zM14 10h4l3.5 3.500v3H14z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  versus: '<path d="M12 3v18M7.500 7H3.500v10h4M16.500 7h4v10h-4"/>',
+  eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   fold: '<path d="m14.5 6-6 6 6 6"/>',
 };

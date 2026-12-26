@@ -20,15 +20,18 @@ have their own builds, and writes public/data/atlas.json: one row per country.
 """
 import argparse
 import json
+import math
 import shutil
 import sys
 import time
+import unicodedata
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import shapely  # noqa: E402
-from shapely.geometry import box, shape  # noqa: E402
+from shapely.geometry import MultiPolygon, box, shape  # noqa: E402
 from shapely.ops import unary_union  # noqa: E402
 
 import world  # noqa: E402
@@ -49,6 +52,7 @@ KINDS = {
     "hospital": ["hospital", "general_hospital", "specialty_hospital", "childrens_hospital", "long_term_care_hospital", "psychiatric_hospital", "rehabilitation_hospital", "veterans_hospital"],
     "clinic": ["primary_care_or_general_clinic", "urgent_care_clinic", "walk_in_clinic", "community_health_center", "public_health_clinic", "pediatric_clinic", "mobile_clinic"],
 }
+CLOSE = 0.00136   # degrees, about 150 m: how near two listings of one place can be
 SURE = 0.5        # Overture's score for "this place exists", 0 to 1
 NEAR_COAST = 0.05  # degrees: a dot just off a simplified coast belongs to the nearest region
 CATALOG = {c["iso3"]: c["code"] for c in world.CATALOG if c.get("iso3") and c["code"] not in ("", "eu")}
@@ -61,7 +65,16 @@ GROUPS = {"Southern Asia": "South Asia", "Western Asia": "Middle East", "South-E
 # ---------- regions ----------
 
 def parts(g):
-    return [p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and not p.is_empty]
+    out = []
+    for p in getattr(g, "geoms", [g]):
+        out += parts(p) if hasattr(p, "geoms") else [p] if p.geom_type == "Polygon" and not p.is_empty else []
+    return out
+
+
+def areas_only(g):
+    """Cutting shapes can leave stray lines and points behind; keep the areas."""
+    ps = parts(g)
+    return ps[0] if len(ps) == 1 else MultiPolygon(ps)
 
 
 def main_part(g):
@@ -127,7 +140,7 @@ def regions_of(all_countries, args):
     for c in rows:
         own = []
         for rid, bits in found[c["iso3"]].items():
-            g = unary_union([b[0] for b in bits]).intersection(c["geom"])
+            g = areas_only(unary_union([b[0] for b in bits]).intersection(c["geom"]))
             if g.is_empty or g.area < 1e-7:
                 continue
             name = max(bits, key=lambda b: b[0].area)[1] or c["name"]
@@ -234,6 +247,30 @@ def fetch_places(release, path):
         print("  places", *row, flush=True)
 
 
+def words(name):
+    """The words of a name, without accents, capitals, dots or single letters."""
+    t = unicodedata.normalize("NFKD", name or "").casefold()
+    t = "".join(c if c.isalnum() else " " for c in t if not unicodedata.combining(c))
+    return frozenset(w for w in t.split() if len(w) > 1)
+
+
+def common_words(names):
+    """Words many places share (apotheke, pharmacy, a big chain): they do not tell two places apart."""
+    n = Counter(w for ws in names for w in ws)
+    return {w for w, k in n.items() if k > max(5, 0.01 * len(names))}
+
+
+def same_place(a, b, common, metres):
+    """Is this listing the same shop as one already counted nearby? Open maps join several lists, so many are there twice."""
+    if metres < 12:
+        return True
+    if not a or not b:
+        return metres < 40
+    if a - common and b - common:
+        return bool((a & b) - common)
+    return a <= b or b <= a
+
+
 def sort_places(path, regions):
     """Which region every place is in. Returns {iso3: {kind: [[lon, lat, name]]}} and counts on the regions."""
     import numpy as np
@@ -250,20 +287,34 @@ def sort_places(path, regions):
     if len(lost):
         a, b = tree.query_nearest(pts[lost], max_distance=NEAR_COAST, all_matches=False)
         where[lost[a]] = b
-    out, seen = {}, set()
+    named = [words(n) for n in t["name"]]
+    groups = {}
+    for n in range(len(pts)):
+        if where[n] >= 0:
+            groups.setdefault((regions[where[n]]["iso3"], kind_of[t["cat"][n]]), []).append(named[n])
+    common = {k: common_words(v) for k, v in groups.items()}
+    out, kept, check = {}, {}, {}
     for r in regions:
         r.update(pharmacies=0, hospitals=0, clinics=0)
     for n in np.argsort(-np.array(t["sure"], dtype=float), kind="stable"):  # the surest copy of a place comes first
         if where[n] < 0:
             continue
         r, kind = regions[where[n]], kind_of[t["cat"][n]]
-        key = (kind, round(lon[n], 4), round(lat[n], 4))  # the same place listed twice, within about 10 m
-        if key in seen:
+        narrow = max(0.05, math.cos(math.radians(lat[n])))
+        x, y = int(lon[n] * narrow / CLOSE), int(lat[n] / CLOSE)
+        near = (p for dx in (-1, 0, 1) for dy in (-1, 0, 1) for p in kept.get((kind, x + dx, y + dy), ()))
+        if any((m := 111320 * math.hypot((lon[n] - lon[p]) * narrow, lat[n] - lat[p])) < 150 and same_place(named[n], named[p], common.get((r["iso3"], kind), ()), m) for p in near):
             continue
-        seen.add(key)
+        kept.setdefault((kind, x, y), []).append(n)
+        if kind == "pharmacy" and r["iso3"] in ("DEU", "FRA", "ESP", "ITA", "GBR", "JPN", "USA"):
+            for least in (0.5, 0.6, 0.7, 0.8, 0.9, 0.95):
+                if t["sure"][n] >= least:
+                    check.setdefault(r["iso3"], Counter())[least] += 1
         r[{"pharmacy": "pharmacies", "hospital": "hospitals", "clinic": "clinics"}[kind]] += 1
         name = (t["name"][n] or "").strip()[:60]
         out.setdefault(r["iso3"], {"pharmacy": [], "hospital": [], "clinic": []})[kind].append([round(lon[n], 4), round(lat[n], 4), name])
+    for iso, k in check.items():  # to compare with the official numbers
+        print(f"  {iso} pharmacies by how sure Overture is:", dict(k), flush=True)
     return out
 
 
@@ -285,7 +336,7 @@ def add_places(path, places):
     pts["hospitals"], pts["clinics"] = places.get("hospital", []), places.get("clinic", [])
     (path / "points.json").write_text(json.dumps(pts, separators=(",", ":"), ensure_ascii=False))
     meta = json.loads((path / "meta.json").read_text())
-    meta["hospitals"], meta["clinics"] = len(pts["hospitals"]), len(pts["clinics"])
+    meta["hospitals"], meta["clinics"], meta["dots"] = len(pts["hospitals"]), len(pts["clinics"]), pts["label"]
     (path / "meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False))
 
 
@@ -304,6 +355,8 @@ def collect(args):
     count_people(regions, tifs[0], tifs[1:])
     un = {r["countryiso3code"]: r["value"] for r in json.loads(download(UN_TOTAL, name="atlas_un.json", refresh=True).read_text())[1] if r["value"]}
     off = fit_to_un(regions, un)
+    lived_in = {r["iso3"] for r in regions if r["people"]}
+    regions = [r for r in regions if r["people"] or r["iso3"] not in lived_in]  # islets where nobody lives
     say("people counted:", f"{sum(r['people'] for r in regions):,}", "| not scaled:", off)
     release = json.loads(download(STAC, name="atlas_stac.json", refresh=True).read_text())["latest"]
     fetch_places(release, work / "places.parquet")
@@ -432,7 +485,7 @@ def publish(args):
             to = OUT / "world" / code
             shutil.rmtree(to, ignore_errors=True)
             shutil.copytree(KEEP / "world" / c["code"], to)
-            built["countries"].append({"code": code, "name": c["name"], "group": c["group"], "iso3": c["iso3"], "center": c["center"], "bbox": c["bbox"], "atlas": True})
+            built["countries"].append({"code": code, "name": c["name"], "group": c["group"], "iso3": c["iso3"], "center": c["center"], "bbox": c["bbox"], "people": c["people"], "atlas": True})
             have.add(code)
         row = {k: c.get(k) for k in ("iso3", "name", "people", "aged_65_plus", "pharmacies", "hospitals", "clinics", "regions")}
         row["code"] = code if code in have or c["iso3"] == "IND" else None

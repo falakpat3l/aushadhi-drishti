@@ -1,7 +1,7 @@
 {
   "name": "aushadhi-drishti",
   "private": true,
-  "version": "1.5.0",
+  "version": "2.0.0",
   "description": "Open map of India's pharmacy supply side, built only from public data.",
   "type": "module",
   "license": "MIT",
@@ -11,6 +11,7 @@
     "preview": "vite preview --port 4173 --strictPort"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "maplibre-gl": "^6.23.0"
   },
   "devDependencies": {

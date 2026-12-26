@@ -121,3 +121,9 @@ Nothing from God's Eye View has been deleted. Everything new is listed here, by 
 
 ## Version 1.5.0
 - Changed `src/trade.js` (one dashboard), `src/style.css`, `index.html`, `src/main.js`, `src/fly.js`, `tests/phase_checks.py`, `public/llms.txt`, `docs/HOW_THE_CODE_WORKS.md`, `package.json`, CHANGELOG
+
+## Version 2.0.0
+- Added `drishti/pipeline/atlas.py` (every country by region: people, pharmacies, hospitals, clinics, and WHO figures), `.github/workflows/drishti-atlas.yml` (its monthly job), `tests/test_atlas.py`, `src/profile.js` (country figures), `src/compare.js` (two countries side by side), `src/hud.js` (the instruments), `public/manifest.webmanifest`, `public/sw.js`, `public/icon-192.png`, `public/icon-512.png` (installable app)
+- Rewrote `src/theme.js` (views), `src/style.css` colours and lettering, `public/logo.svg`
+- Changed `index.html`, `src/main.js`, `src/countries.js`, `src/world.js`, `src/trade.js`, `src/data.js`, `src/icons.js`, `pipeline/world.py`, `pipeline/requirements.txt`, `package.json` (JetBrains Mono, SIL Open Font License), `tests/phase_checks.py`, `.github/workflows/drishti-pages.yml`, `public/llms.txt`, README, CHANGELOG, DATA_SOURCES, `docs/HOW_THE_CODE_WORKS.md`
+- The look (colours, corner marks, scope ring, view modes) follows God's Eye View by Bilawal Sidhu, MIT licence. Its name and logo are not used, and no file was copied.

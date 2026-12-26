@@ -5,19 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>aushadhi-drishti</title>
   <meta name="description" content="Where is medicine hard to reach? An open map of pharmacies and people in India and 18 other places, with world shipping, medicine trade and company results, built only from public data." />
-  <meta name="theme-color" content="#e9f1f4" />
+  <meta name="theme-color" content="#050508" />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <script>
     // Set the theme before the page draws, so it never flashes the wrong colours.
     try {
-      var t = localStorage.getItem('ad-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      document.documentElement.dataset.theme = t;
+      var t = localStorage.getItem('ad-theme') || 'dark';
+      document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.view = t;
     } catch (e) {}
   </script>
 </head>
 <body class="panel-open">
   <main class="stage">
     <div id="map" aria-label="Globe"></div>
+    <div id="lens" aria-hidden="true"></div>
+    <div id="hud" aria-hidden="true"></div>
     <div id="hop-tip" class="hop-tip" aria-hidden="true"></div>
     <div id="trade-tip" class="hop-tip" aria-hidden="true"></div>
     <div id="legend" class="legend"></div>
@@ -47,9 +52,11 @@
     <div class="chips">
       <div id="tools" class="chips-in" role="group" aria-label="Tools"></div>
       <button id="trade-open" type="button"></button>
+      <button id="compare-open" type="button" data-icon="versus"><span>Compare</span></button>
       <button id="share" type="button" data-icon="share"><span>Copy link</span></button>
     </div>
-    <button id="theme-toggle" class="round" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="half" d="M12 4a8 8 0 0 1 0 16z"/></svg></button>
+    <button id="theme-toggle" class="round" type="button" aria-label="Change the view: night vision, thermal and more" aria-haspopup="menu" aria-expanded="false" data-icon="eye"></button>
+    <div id="view-menu" class="menu" role="menu" aria-label="View" hidden></div>
   </header>
 
   <aside id="panel" class="panel" aria-label="About this place">
@@ -98,6 +105,17 @@
       <p class="sign"><a href="./">aushadhi-drishti</a> by <a href="https://falakpatel.com" target="_blank" rel="noopener">Falak Patel</a></p>
     </div>
   </aside>
+
+  <dialog id="compare" class="compare" aria-label="Compare two countries">
+    <button class="x" type="button" aria-label="Close" data-icon="close"></button>
+    <h2>Compare two countries</h2>
+    <div id="compare-body"></div>
+  </dialog>
+
+  <div id="boot" aria-hidden="true">
+    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88"/><circle class="dash" cx="100" cy="100" r="78"/><g class="iris"><path d="M100 40 152 70M152 70v60M152 130l-52 30M100 160l-52-30M48 130V70M48 70l52-30"/></g><circle class="core" cx="100" cy="100" r="5"/></svg>
+    <p>aushadhi-drishti</p><small>Loading the world</small>
+  </div>
 
   <div id="board" hidden>
     <div id="board-top"></div>

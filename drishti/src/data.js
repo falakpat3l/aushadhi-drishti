@@ -28,7 +28,7 @@ export const shapeURL = (path) => once(blobs, path, () => get(`${site}data/${pat
 // country, so it is usually ready before the globe gets there.
 export function preload(code) {
   if (code === 'trade') return Promise.all([fetchJSON(`${site}basemap/world-trade.json`), loadJSON('trade/meta.json').then((m) => Promise.all(m.ready.map((n) => loadJSON(`trade/${n}.json`))))]);
-  if (code) return Promise.all(['meta.json', 'regions.geojson', 'points.json', 'basemap.json'].map((f) => loadJSON(`world/${code}/${f}`)));
+  if (code) return Promise.all(['meta.json', 'regions.geojson', 'basemap.json'].map((f) => loadJSON(`world/${code}/${f}`)));
   shapeURL('districts-map.geojson').catch(() => {});
   return Promise.all([
     ...['meta.json', 'districts.json', 'states.json', 'alerts.json', 'medicines.json'].map(loadJSON),

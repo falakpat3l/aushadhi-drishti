@@ -22,7 +22,7 @@ Every source used by aushadhi-drishti is listed here.
 | Neighbouring countries, city names | Natural Earth, India point of view (`ne_10m_admin_0_countries_ind`, `ne_50m_populated_places_simple`), via https://github.com/nvkelso/natural-earth-vector | Public domain | Region around India; India's Survey of India outline is cut out of every neighbour | v5.1 | `pipeline/basemap.py` | Phase 7 |
 | Map engine: MapLibre GL JS 6 | https://maplibre.org | BSD-3-Clause. No API key | n/a | n/a | npm package | Phase 8 (CesiumJS before) |
 | Map label font: Noto Sans (Regular, Medium, Italic glyphs) | https://github.com/protomaps/basemaps-assets | SIL Open Font License | Latin letters | n/a | Copied into `public/fonts/` | Phase 8 |
-| Fonts: Inter, JetBrains Mono | https://fonts.google.com | SIL Open Font License | n/a | n/a | Loaded by the visitor's browser | Phase 1 |
+| Font: JetBrains Mono | https://fontsource.org | SIL Open Font License | n/a | n/a | npm package, served from the site itself. Other text uses the device font | Phase 1 |
 | Map code base | https://github.com/bilawalsidhu/gods-eye-view | MIT (code only). Its bundled data is not used by this app | n/a | n/a | GitHub fork; original files kept unchanged outside `drishti/` | Phase 1 |
 
 ## Other countries (Phase 9)
@@ -53,6 +53,16 @@ Bangladesh, Sri Lanka, Nepal, United Arab Emirates, Saudi Arabia, Qatar, Kuwait,
 | China: population, ages, pharmacies | National Bureau of Statistics of China, Seventh National Population Census communiques No. 3 and No. 5 (stats.gov.cn); National Medical Products Administration, Drug Regulation Statistics 2024, Table 13 (nmpa.gov.cn) | Official statistics, cited | 31 provinces; population and share aged 65+ at 1 November 2020; licensed retail pharmacies (chain stores plus single stores) at the end of 2024 | Kept in `pipeline/seeds/world/cn.csv`; checked against the census total and the NMPA national total (683,666). No OpenStreetMap dots for China |
 | Current regions (Bangladesh, Nepal, Qatar, Bahrain) | geoBoundaries gbOpen ADM1, https://www.geoboundaries.org | CC BY 4.0 | Regions created after Natural Earth was drawn; cut to the same India point of view outline | Kept in the repo as `pipeline/seeds/world/<code>_regions.geojson` (simplified) |
 | Pharmacies | Geofabrik extracts of OpenStreetMap, https://download.geofabrik.de (the Gulf states share one extract; the US uses its five regional extracts) | ODbL 1.0 | Volunteer mapped, a floor | Weekly job `drishti osm` (Sunday night, `.github/workflows/drishti-osm.yml`), osmium; positions only. The site build reads the saved lists |
+
+## Every other country (from version 2.0.0)
+
+| Source | URL | Licence / terms | Coverage | How fetched |
+|---|---|---|---|---|
+| Population and ages, 1 km grid | https://www.worldpop.org (release R2025A, 2025: all people, and six age groups from 65 up) | CC BY 4.0 | Whole world. Modelled estimates, not a census | Monthly job `drishti atlas`; added up by region, then scaled so each country matches the UN total. Seven very small places differ too much from the UN figure to be scaled and keep WorldPop's own |
+| Country totals | https://data.worldbank.org/indicator/SP.POP.TOTL (from UN World Population Prospects) | CC BY 4.0 | All countries | Same job |
+| Pharmacies, hospitals, clinics | https://overturemaps.org (Places, latest monthly release) | CDLA Permissive 2.0 and similar open licences; credit Overture Maps Foundation | Whole world, very uneven: good in Europe, the Americas and Japan, thin in much of Africa and Asia | Same job. Kept: position, kind, name. Listings of the same shop within 150 m count once. A large hospital can have several listings |
+| States, provinces, districts | Natural Earth `ne_10m_admin_1_states_provinces` | Public domain | Whole world; some recent boundary reforms are not in it | Same job. India's Survey of India outline is cut out of every neighbour |
+| Health workers, beds, cover, spending, life expectancy | https://www.who.int/data/gho (Global Health Observatory, OData service) | WHO terms: free to reuse for public health with credit | About 190 countries; the latest year each has reported | Weekly site build, kept for 30 days |
 
 ## World trade (from version 1.4.0)
 

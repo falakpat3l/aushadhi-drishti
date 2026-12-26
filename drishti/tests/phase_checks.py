@@ -3,14 +3,14 @@
 
 def district_detail(page, name):
     """Phase 2: the test district opens with the right official numbers."""
-    assert "in India" in page.inner_text("#ranking"), "All-India ranking missing"
+    assert "in india" in page.inner_text("#ranking").lower(), "All-India ranking missing"
     ok = page.evaluate("(n) => window.__ad.layers.showDistrict(n)", "Bharuch")
     assert ok, "Bharuch not found on the map"
     page.wait_for_timeout(1500)
     text = page.inner_text("#detail")
     assert "15,51,019" in text, "Bharuch population missing"
-    assert "Gujarat" in page.inner_text("#detail-section"), "state name missing from district details"
-    assert "in Gujarat" in page.inner_text("#ranking"), "state ranking missing after opening a district"
+    assert "gujarat" in page.inner_text("#detail-section").lower(), "state name missing from district details"
+    assert "in gujarat" in page.inner_text("#ranking").lower(), "state ranking missing after opening a district"
     assert "14" in text, "Bharuch Kendra count missing"
     assert "Gap score" in text and "rank" in text, "Phase 3: gap score missing"
     assert page.inner_text("#ranking").count("\n") >= 3, "Phase 3: ranking list missing"
@@ -23,12 +23,12 @@ def layer_switches(page, name):
     page.wait_for_timeout(800)
     page.click("button[data-level=state]")
     page.wait_for_timeout(800)
-    assert "States most in need" in page.inner_text("#ranking"), "state-level view missing"
+    assert "states most in need" in page.inner_text("#ranking").lower(), "state-level view missing"
     page.click("button[data-level=district]")
     page.evaluate("() => window.__ad.layers.pickState('gujarat')")
     page.wait_for_timeout(2500)
     assert page.eval_on_selector("#state-pick", "el => el.value") == "gujarat", "state picker did not change"
-    assert "in Gujarat" in page.inner_text("#ranking"), "state ranking missing"
+    assert "in gujarat" in page.inner_text("#ranking").lower(), "state ranking missing"
     assert page.eval_on_selector("#metric", "el => el.value") == "gap_score_state", "state gap score not shown"
     for box in page.query_selector_all("label:not([hidden]) > input[data-layer]"):
         if not box.is_checked():
@@ -102,13 +102,13 @@ def world_view(page, name):
     p2.goto(page.url.split("?")[0] + "?country=nz", wait_until="networkidle")
     p2.wait_for_function("window.__ad && window.__ad.ready", timeout=30000)
     assert p2.evaluate("document.body.dataset.country") == "nz", "country not marked as open"
-    assert "New Zealand" in p2.inner_text("#crumbs"), "country title missing"
+    assert "new zealand" in p2.inner_text("#crumbs").lower(), "country title missing"
     assert p2.inner_text("#ranking").count("\n") >= 3, "country ranking missing"
     p2.screenshot(path=f"docs/images/{name}-nz.png")
     # The search finds another country and offers it.
     p2.fill("#ask-input", "sri")
     p2.wait_for_selector("#search-list li[role=option]", timeout=5000)
-    assert "Sri Lanka" in p2.inner_text("#search-list"), "country search did not find Sri Lanka"
+    assert "sri lanka" in p2.inner_text("#search-list").lower(), "country search did not find Sri Lanka"
     p2.screenshot(path=f"docs/images/{name}-country-search.png")
     p2.keyboard.press("Escape")
     p2.close()
@@ -122,18 +122,18 @@ def tools_check(page, name):
     # Search: a pincode flies there and opens its card.
     page.fill("#ask-input", "392001")
     page.press("#ask-input", "Enter")
-    page.wait_for_function("document.querySelector('#detail-title').innerText.includes('392001')", timeout=20000)
+    page.wait_for_function("document.querySelector('#detail-title').textContent.includes('392001')", timeout=20000)
     assert "Bharuch" in page.inner_text("#detail"), "pincode card should name Bharuch district"
     page.wait_for_function("location.search.includes('pin=392001')", timeout=5000)
     # Search: a place name.
     page.fill("#ask-input", "Ahmedabad")
     page.press("#ask-input", "Enter")
-    page.wait_for_function("document.querySelector('#detail-title').innerText.includes('Ahmadabad')", timeout=15000)
+    page.wait_for_function("document.querySelector('#detail-title').textContent.includes('Ahmadabad')", timeout=15000)
     # Nearby: tap the map with the tool on.
     page.click("button[data-tool=nearby]")
     assert page.is_visible("#tool-bar"), "Nearby bar missing"
     r = page.evaluate("() => window.__ad.tools.runNearby([72.99, 21.70], 10).then(x => x.kinds.gov.count)")
-    page.wait_for_function("document.querySelector('#detail-title').innerText.includes('Within 10 km')", timeout=15000)
+    page.wait_for_function("document.querySelector('#detail-title').textContent.includes('Within 10 km')", timeout=15000)
     assert r > 0, "Nearby found no government health centres around Bharuch"
     page.wait_for_function("location.search.includes('near=72.99,21.7,10')", timeout=5000)
     page.click("#tool-bar button[data-act=done]")
@@ -142,12 +142,12 @@ def tools_check(page, name):
     a = page.evaluate("() => window.__ad.tools.drawArea([[72.9, 21.6], [73.1, 21.6], [73.1, 21.8], [72.9, 21.8]])")
     assert a["population_2011_est"] > 50000, f"area population too small: {a}"
     assert a["districts"][0]["name"] == "Bharuch", f"area should be mostly Bharuch: {a['districts'][:2]}"
-    assert "Your area" in page.inner_text("#detail-section"), "area card missing"
+    assert "your area" in page.inner_text("#detail-section").lower(), "area card missing"
     page.wait_for_function("location.search.includes('area=')", timeout=5000)
     page.screenshot(path=f"docs/images/{name}-area.png")
     # Inspect view.
     page.click("button[data-tool=inspect]")
-    assert "In view" in page.inner_text("#detail-section"), "Inspect card missing"
+    assert "in view" in page.inner_text("#detail-section").lower(), "Inspect card missing"
     # A shared link opens the same view.
     link = page.url
     p2 = page.context.browser.new_page(viewport=page.viewport_size)
@@ -182,14 +182,14 @@ def one_globe(page, name):
     p2.fill("#ask-input", "new zealand")
     p2.press("#ask-input", "Enter")
     p2.wait_for_function("document.body.dataset.country === 'nz' && " + ready, timeout=20000)
-    assert "New Zealand" in p2.inner_text("#crumbs h1"), "the title did not change"
+    assert "new zealand" in p2.inner_text("#crumbs h1").lower(), "the title did not change"
     assert "country=nz" in p2.url, "the address did not change"
     ids = p2.evaluate(layers)
     assert "w-fill" in ids and "districts-fill" not in ids, f"India was not cleared away: {ids}"
     # Changing your mind quickly: only the last pick opens.
     p2.evaluate("() => { window.__ad.show('au'); window.__ad.show(''); window.__ad.show('nz'); window.__ad.show('au'); }")
     p2.wait_for_function(ready, timeout=20000)
-    assert "Australia" in p2.inner_text("#crumbs h1"), "the last country picked should be the one that opens"
+    assert "australia" in p2.inner_text("#crumbs h1").lower(), "the last country picked should be the one that opens"
     # The back button returns to India on the same page, with everything working.
     p2.evaluate("window.__ad.show('')")
     p2.wait_for_function(ready, timeout=20000)
@@ -217,7 +217,7 @@ def trade_view(page, name):
     before = p2.evaluate(layers)
     p2.click("#trade-open")
     p2.wait_for_function("document.body.dataset.country === 'trade' && " + ready, timeout=20000)
-    assert "World trade" in p2.inner_text("#crumbs h1"), "World trade did not open"
+    assert "world trade" in p2.inner_text("#crumbs h1").lower(), "World trade did not open"
     have = p2.evaluate("() => Object.entries(window.__ad.trade.data).filter(([, v]) => v).map(([k]) => k)")
     p2.wait_for_timeout(2500)
     p2.screenshot(path=f"docs/images/{name}-trade.png")
@@ -252,7 +252,7 @@ def trade_view(page, name):
         p2.wait_for_function(ready, timeout=30000)
         assert p2.inner_text("#detail-title") == title, "a shared link did not open the same card"
         p2.fill("#ask-input", "india")
-        assert "India: trade" in p2.inner_text("#search-list"), "search does not find a country's trade"
+        assert "india: trade" in p2.inner_text("#search-list").lower(), "search does not find a country's trade"
         p2.keyboard.press("Escape")
     p2.evaluate("document.querySelector('#trade-open').click()")
     p2.wait_for_function("document.body.dataset.country === 'in' && " + ready, timeout=20000)
@@ -262,4 +262,51 @@ def trade_view(page, name):
     assert not errors, "; ".join(errors)
 
 
-STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view), ("tools", tools_check), ("one globe", one_globe), ("world trade", trade_view)]
+def every_country(page, name):
+    """Version 2.0: the cockpit, any country with its profile, Compare, the views and the installable app."""
+    p2 = page.context.browser.new_page(viewport=page.viewport_size)
+    errors = []
+    p2.on("pageerror", lambda e: errors.append(str(e)))
+    p2.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    from browser_check import stub_outside
+    p2.route("**/*", stub_outside)
+    ready = "window.__ad && window.__ad.ready"
+    p2.goto(page.url.split("?")[0], wait_until="networkidle")
+    p2.wait_for_function(ready, timeout=30000)
+    p2.wait_for_function("getComputedStyle(document.getElementById('boot')).visibility === 'hidden'", timeout=10000)
+    assert p2.inner_text("#hud-lat")[-1] in "NS" and "KM" in p2.inner_text("#hud-alt").upper(), "the instruments show nothing"
+    # The views change the look and Normal brings it back.
+    for view in ("nvg", "light", "dark"):
+        p2.click("#theme-toggle")
+        p2.click(f"#view-menu [data-view-mode={view}]")
+        assert p2.evaluate("document.documentElement.dataset.view") == view, f"the {view} view did not open"
+        p2.wait_for_timeout(300)
+    manifest = p2.evaluate("fetch(document.querySelector('link[rel=manifest]').href).then(r => r.json())")
+    assert manifest["icons"] and manifest["display"] == "standalone", "the app cannot be installed"
+    atlas = p2.evaluate("fetch('data/atlas.json').then(r => r.ok ? r.json() : null).catch(() => null)") if __import__("pathlib").Path("dist/data/atlas.json").exists() else None
+    if atlas:  # the worldwide job has run at least once
+        code = next(c["code"] for c in atlas["countries"] if c["iso3"] == "FRA")
+        p2.goto(page.url.split("?")[0] + f"?country={code}", wait_until="networkidle")
+        p2.wait_for_function(f"document.body.dataset.country === '{code}' && " + ready, timeout=30000)
+        assert "france" in p2.inner_text("#crumbs h1").lower(), "France did not open"
+        p2.wait_for_selector("#profile table.facts", timeout=10000)
+        text = p2.inner_text("#profile")
+        assert "Pharmacists" in text and "undefined" not in text and "NaN" not in text, "the country profile is broken"
+        p2.evaluate("document.querySelector('[data-dots=hospitals]').click()")
+        p2.wait_for_function("window.__ad.map.getLayoutProperty('w-dots-hospitals', 'visibility') === 'visible'", timeout=10000)
+        p2.wait_for_timeout(1500)
+        p2.screenshot(path=f"docs/images/{name}-france.png")
+        p2.evaluate("document.querySelector('[data-compare]').click()")
+        p2.wait_for_selector(".duel", timeout=10000)
+        assert len(p2.query_selector_all(".duel th")) >= 10, "Compare has too few figures"
+        assert "compare=FRA," in p2.url, "the comparison is not in the address"
+        p2.screenshot(path=f"docs/images/{name}-compare.png")
+        p2.keyboard.press("Escape")
+        p2.wait_for_timeout(300)
+        assert "compare=" not in p2.url, "closing Compare left it in the address"
+    assert p2.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "the page scrolls sideways"
+    p2.close()
+    assert not errors, "; ".join(errors)
+
+
+STEPS = [("district detail", district_detail), ("layer switches", layer_switches), ("medicine panel", medicine_panel), ("ask box", ask_box), ("world view", world_view), ("tools", tools_check), ("one globe", one_globe), ("world trade", trade_view), ("every country", every_country)]

@@ -38,6 +38,7 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 | 11 | 14 more countries (South Asia, the Gulf, Malaysia, Japan, the UK, the US, Canada) and a country search; population from each country's own statistics office (1.2.1) | Done |
 | 12 | One globe with no page loads between countries, and a new layout (1.3.0) | Done |
 | 13 | World trade: sea routes and ports, medicine trade between countries, company results and logistics, on the same globe (1.4.0) | Done |
+| 14 | Every country by region with a health profile, Compare, the cockpit look with view modes, installable app (2.0.0) | Done |
 
 ## Folder map
 
@@ -45,7 +46,10 @@ This project is a fork of [God's Eye View](https://github.com/bilawalsidhu/gods-
 drishti/
   index.html            the page
   src/                  map code (MapLibre GL, plain JavaScript)
-    theme.js            light and dark mode
+    theme.js            the views: normal, night vision, thermal and more
+    hud.js              the instruments around the globe
+    profile.js          a country's figures (health, trade, logistics)
+    compare.js          two countries side by side
     world.js            the view for other countries
     catalog.json        every country the map covers (shared with the data build)
     main.js             starts everything and opens countries on the globe

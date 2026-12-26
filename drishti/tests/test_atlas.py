@@ -33,6 +33,21 @@ class Atlas(unittest.TestCase):
         self.assertEqual(sum(r["people"] for r in rows), 48400)
         self.assertIn("AAA", atlas.fit_to_un(rows, {"AAA": 5}), "a total that far off is not used")
 
+    def test_stray_lines_from_cutting_shapes_are_dropped(self):
+        from shapely.geometry import GeometryCollection, LineString
+        mixed = GeometryCollection([box(0, 0, 1, 1), LineString([(0, 0), (5, 5)]), MultiPolygon([box(2, 0, 3, 1), box(4, 0, 5, 1)])])
+        self.assertEqual(atlas.areas_only(mixed).geom_type, "MultiPolygon")
+        self.assertEqual(atlas.areas_only(mixed).area, 3)
+        self.assertEqual(atlas.areas_only(GeometryCollection([box(0, 0, 1, 1), LineString([(0, 0), (5, 5)])])).geom_type, "Polygon")
+
+    def test_one_shop_under_two_names_is_one_shop(self):
+        w, common = atlas.words, {"apotheke", "pharmacy"}
+        self.assertTrue(atlas.same_place(w("Adler-Apotheke"), w("Adler Apotheke Inh. Müller"), common, 90))
+        self.assertFalse(atlas.same_place(w("Adler-Apotheke"), w("Rosen Apotheke"), common, 90), "neighbours stay two shops")
+        self.assertTrue(atlas.same_place(w("Pharmacy"), w("City Pharmacy"), common, 90))
+        self.assertTrue(atlas.same_place(w("Adler-Apotheke"), w("Rosen Apotheke"), common, 5))
+        self.assertFalse(atlas.same_place(w(None), w("Rosen Apotheke"), common, 90))
+
     def test_places_listed_twice_count_once(self):
         import pyarrow as pa
         import pyarrow.parquet as pq

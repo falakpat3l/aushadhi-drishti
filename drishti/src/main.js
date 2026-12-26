@@ -1,3 +1,6 @@
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/jetbrains-mono/latin-700.css';
 import './style.css';
 import { setupTheme } from './theme.js';
 import { createMap, setupControls } from './map.js';
@@ -15,6 +18,8 @@ import { setupSearch } from './search.js';
 import { preload } from './data.js';
 import { clearCredits } from './credits.js';
 import { fillIcons, icon } from './icons.js';
+import { setupHud } from './hud.js';
+import { setupCompare } from './compare.js';
 
 fillIcons();
 setupTheme();
@@ -30,16 +35,25 @@ function asked() {
   const code = q.get('country');
   return { code: COUNTRIES.some((k) => k.code && k.code === code) ? code : '', area: q.get('area') };
 }
+// Most countries are listed in the weekly build, so a link to one waits for that list.
+if (new URLSearchParams(window.location.search).has('country')) await ready;
 const first = asked();
 preload(first.code).catch(() => {}); // the data starts downloading while the map engine starts
 const shared = !first.code && ['state', 'district', 'pin', 'at', 'near', 'area'].some((k) => new URLSearchParams(window.location.search).has(k));
 const [lng, lat] = placeOf(first.code).center;
 const map = createMap(document.getElementById('map'), globeView({ lng: lng - 30, lat: lat * 0.6 }));
 setupControls(map);
+const hud = setupHud(map);
+const compare = setupCompare();
+// Any card can send you to a country's place in World trade.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-trade]');
+  if (b) show('trade', { pick: `country:${b.dataset.trade}` });
+});
 window.addEventListener('ad:room', () => map.easeTo({ padding: framePadding(), duration: calm() ? 0 : 360 }));
 
 // Handy for debugging in the browser console and for the browser tests.
-window.__ad = { map, ui, ready: false, show };
+window.__ad = { map, ui, ready: false, show, compare };
 
 // Land and country dots, always there.
 let world = null;
@@ -76,6 +90,7 @@ async function show(code, { area = null, push = true, animate = true, fit = true
   document.title = `${to.name}: aushadhi-drishti`;
   if (!trade) remember(code);
   search.setPlace(code);
+  hud.place(to.name);
   ui.busy(to.name);
   if (push) {
     const q = new URLSearchParams(trade ? { view: 'trade', ...(pick ? { pick } : {}) } : code ? { country: code, ...(area ? { area } : {}) } : {}).toString();
@@ -136,6 +151,7 @@ async function show(code, { area = null, push = true, animate = true, fit = true
   if (mine !== turn) return;
   ui.done();
   window.__ad.ready = true;
+  document.getElementById('boot')?.classList.add('off');
 }
 
 onGo((code, opts) => show(code, opts));
@@ -151,6 +167,9 @@ document.getElementById('share').addEventListener('click', async () => {
     ui.toast(`Copy this link: ${window.location.href}`);
   }
 });
+
+// The app works again without a connection, and can be put on the home screen.
+if ('serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}));
 
 // Come in from space, unless the link asks for an exact view.
 map.once('load', () => show(first.code, { area: first.area, pick: first.pick, push: false, animate: !shared && !calm() }));

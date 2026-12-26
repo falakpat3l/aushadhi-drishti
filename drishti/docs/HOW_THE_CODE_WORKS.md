@@ -30,7 +30,11 @@ The background map of India (`public/basemap/`) is made once by `pipeline/basema
 | `src/countries.js` | The plain world underneath and the country dots you can tap (country list: `src/catalog.json`) |
 | `src/search.js` | The search box: countries, states, districts, pincodes, and questions about India |
 | `src/data.js` | Downloads each file once. Border shapes go straight to the map's background worker |
-| `src/theme.js` | Light and dark mode, and every map colour for each |
+| `src/theme.js` | The views (normal, night vision, thermal and so on) and every map colour |
+| `src/hud.js` | The instruments: scope ring, corner marks, position, height, heading, time |
+| `src/profile.js` | `FACTS`: every figure a country can have, used by the country page, World trade and Compare |
+| `src/compare.js` | Two countries side by side (`?compare=IND,USA`) |
+| `public/sw.js` | Keeps what you have opened for use without a connection; always asks the network first |
 | `src/ui.js` | The panel (a sheet you can drag on phones), its title and key numbers, details and answers |
 | `src/layers/basemap.js` | Draws India, state lines, neighbours and place names |
 | `src/layers/states.js` | State shapes and their colours |
@@ -55,6 +59,7 @@ Green means well served, red means underserved, grey means no data. Classes are 
 ## 4. Tests (`tests/`)
 
 - `test_pipeline.py`: the data build, offline, including a check that India's outline is the official one.
+- `test_atlas.py`: the worldwide build (people per region, double listings, odd shapes).
 - `test_trade.py`: the World trade data build, on small samples of real filings and port data.
 - `ask.test.mjs`: the Ask rules.
 - `browser_check.py` and `phase_checks.py`: open the page at phone and laptop size, click through, and fail on any error.
